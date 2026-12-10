@@ -38,7 +38,10 @@ function saveSetting(k, v) { SETTINGS[k] = v; try { localStorage.setItem('mr.set
 const QUALITY_MODE = ['auto', '3', '2', '1'].includes(String(SETTINGS.quality)) ? String(SETTINGS.quality) : 'auto';
 let qLevel = QUALITY_MODE === 'auto' ? (Number.isInteger(SETTINGS.qualityAuto) ? SETTINGS.qualityAuto : (isMobile ? 1 : 3)) : +QUALITY_MODE;
 if (qs.get('q') === 'low') qLevel = Math.min(qLevel, 1);
-const DPR_CAP = [0.75, 1.0, 1.25, 1.5];
+// Safe rendering: no multisampling, no ambient occlusion, a 1.0 pixel ratio. For GPUs that drop black blocks when the big buffers run out of room.
+const SAFE = qs.get('safe') === '1' || SETTINGS.safe === true;
+if (SAFE) qLevel = Math.min(qLevel, 2);
+const DPR_CAP = SAFE ? [0.75, 1.0, 1.0, 1.0] : [0.75, 1.0, 1.25, 1.5];
 let hiQ = !isMobile && qLevel >= 2;
 const DETAIL = isMobile || qs.get('detail') === 'low' ? 1 : 2; // geometry level of detail
 
@@ -50,6 +53,8 @@ renderer.shadowMap.enabled = true;
 const FX = qs.get('fx') !== '0'; // ?fx=0 turns off the newer image and world effects for diagnosis
 renderer.shadowMap.type = FX && qs.get('soft') === '1' && qLevel >= 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 renderer.localClippingEnabled = true;
+canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); console.warn('WebGL context lost'); window.__MR_CTX_LOST = (window.__MR_CTX_LOST || 0) + 1; }, false);
+canvas.addEventListener('webglcontextrestored', () => { console.warn('WebGL context restored'); try { if (typeof buildComposer === 'function') { buildComposer(W, H); resize(); } } catch (e) { console.warn(e); } }, false);
 
 const scene = new THREE.Scene();
 const FOG_COLOR = 0x1a1510;
@@ -2441,11 +2446,11 @@ const RaysShader = {
     }` };
 function buildComposer(w, h) {
   if (composer) { composer.dispose?.(); composer = null; gtao = null; bloom = null; smaa = null; grade = null; rays = null; }
-  const msaa = qLevel >= 2;
-  const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: msaa ? 4 : 0 });
+  const msaa = qLevel >= 2 && !SAFE;
+  const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: msaa ? 2 : 0 }); // 2 samples: half the memory of 4, and the grade and bloom hide the difference
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
-  if (qs.get('ao') !== '0' && qLevel >= 3) {
+  if (qs.get('ao') !== '0' && qLevel >= 3 && !SAFE) {
     try {
       gtao = new GTAOPass(scene, aoCam, w, h);
       gtao.output = GTAOPass.OUTPUT.Default;
@@ -2631,7 +2636,6 @@ addEventListener('keydown', (ev) => {
   else if (k === 't') toggleTour();
   else if (k === 'r') resetView();
   else if (k === 'f') toggleFullscreen();
-  else if (k === 'p') takePhoto();
   else if ('wasdqe'.includes(k) || k === 'shift') { keys.add(k); camTween = null; controls.autoRotate = false; stopTour(); }
 });
 addEventListener('keyup', (ev) => keys.delete(ev.key.toLowerCase()));
@@ -2710,6 +2714,7 @@ document.querySelectorAll('#layersMenu input[data-layer]').forEach((cb) => cb.ad
   Object.values(R).forEach((e) => { if (e.def.layer === cb.dataset.layer) e.root.visible = cb.checked; });
   document.querySelectorAll('.pi').forEach((b) => { const e = R[b.dataset.id]; if (e?.def.layer === cb.dataset.layer) b.classList.toggle('hiddenPart', !cb.checked); });
 }));
+{ const cb = $('#safeRender'); if (cb) { cb.checked = SAFE; cb.addEventListener('change', () => { saveSetting('safe', cb.checked); say(cb.checked ? 'Safe rendering is on after the next reload.' : 'Safe rendering is off after the next reload.'); }); } }
 $('#solidBuilding').addEventListener('change', (ev) => {
   buildingPanels.forEach((m) => { const mt = m.material, b = mt.userData.base; if (ev.target.checked) { b.opacity = 1; b.transparent = false; b.depthWrite = true; mt.userData.pickThrough = false; } else { b.opacity = 0.1; b.transparent = true; b.depthWrite = false; mt.userData.pickThrough = true; } m.castShadow = ev.target.checked; });
   applyXray();
@@ -3258,9 +3263,10 @@ const _hl = new THREE.Vector3(), _crPos = new THREE.Vector3(40, 2, 9.6); let crT
 const hudEl = { root: $('#walkHud'), prompt: $('#wPrompt'), target: $('#wTarget'), reticle: $('#wReticle'), joy: $('#wJoy'), knob: $('#wKnob'), view: $('#wView'), keys: $('#wKeys') };
 // the key legend follows what you are doing: on foot, at the wheel, or at the stick
 const KEY_LEGEND = {
-  foot: [['W S', 'walk'], ['A D', 'turn'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'use'], ['V', 'view'], ['M', 'map'], ['L', 'lamp'], ['P', 'photo'], ['Esc', 'exit']],
-  pickup: [['W S', 'drive'], ['A D', 'steer'], ['V', 'cab'], ['E', 'get out'], ['M', 'map'], ['P', 'photo'], ['Esc', 'exit']],
-  plane: [['W S', 'throttle'], ['A D', 'bank'], ['Space ↑', 'climb'], ['↓', 'dive'], ['V', 'cockpit'], ['E', 'get out'], ['M', 'map'], ['P', 'photo'], ['Esc', 'exit']],
+  foot: [['W S', 'walk'], ['A D', 'turn'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'use'], ['V', 'view'], ['M', 'map'], ['L', 'lamp'], ['Esc', 'exit']],
+  pickup: [['W S', 'drive'], ['A D', 'steer'], ['V', 'cab'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
+  plane: [['W S', 'throttle'], ['A D', 'bank'], ['Space ↑', 'climb'], ['↓', 'dive'], ['V', 'cockpit'], ['P', 'bail out'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
+  chute: [['A D', 'steer'], ['W', 'speed'], ['S', 'flare'], ['M', 'map'], ['Esc', 'exit']],
 };
 function setKeyLegend(kind) { if (hudEl.keys) hudEl.keys.innerHTML = KEY_LEGEND[kind].map(([k, v]) => `<span><b>${k}</b> ${v}</span>`).join(''); }
 const hud = {
@@ -3278,12 +3284,26 @@ const hud = {
     else if (t.part && R[t.part]) { hudEl.target.textContent = R[t.part].def.name; hudEl.prompt.textContent = 'Inspect' + (isTouch ? ' · tap' : ' · E'); }
   },
   setView(first, inside) { const v = walk.state.vehicle; hudEl.view.textContent = v ? (v.type === 'plane' ? (first ? 'Cockpit' : 'Flying') : (first ? 'Cab' : 'Driving')) : (first ? 'First person' : 'Third person') + (inside ? ' · indoors' : ''); document.body.classList.toggle('firstPerson', first); },
-  setVehicle(on) { document.body.classList.toggle('driving', on); const v = walk.state.vehicle; document.body.classList.toggle('inPickup', on && v?.type !== 'plane'); const jb = $('#wJump'); if (jb) jb.textContent = on && v?.type === 'plane' ? 'Brake' : 'Jump'; hudEl.reticle.classList.remove('hot'); setKeyLegend(on ? (v?.type === 'plane' ? 'plane' : 'pickup') : 'foot'); if (on) { hudEl.target.textContent = v?.name || 'Vehicle'; hudEl.prompt.textContent = isTouch ? (v?.type === 'plane' ? 'Push the stick up to throttle up, then up and down to climb and dive · sideways banks · Use gets out when stopped' : 'The stick drives and steers · Use gets out') : (v?.type === 'plane' ? 'W throttle up · S down · A D bank · Space or ↑ climb · ↓ dive · V cockpit · E out when stopped' : 'W S drive · A D steer · V cab · E get out'); hud.setView(walk.first, false); } else { hudEl.target.textContent = ''; hudEl.prompt.textContent = ''; hud.setView(walk.first, walk.state.inside); } },
+  setChute(on) { document.body.classList.toggle('chuting', on); setKeyLegend(on ? 'chute' : 'foot'); hudEl.reticle.classList.remove('hot'); if (on) { hudEl.target.textContent = 'Parachute'; hudEl.prompt.textContent = isTouch ? 'Tilt the stick to steer · push up for speed · pull back to flare' : 'A D steer · W speed up · S flare'; hudEl.view.textContent = 'Under canopy'; } else { hudEl.target.textContent = ''; hudEl.prompt.textContent = ''; hud.setView(walk.first, walk.state.inside); } },
+  setVehicle(on) { document.body.classList.toggle('driving', on); const v = walk.state.vehicle; document.body.classList.toggle('inPickup', on && v?.type !== 'plane'); const jb = $('#wJump'); if (jb) jb.textContent = on && v?.type === 'plane' ? 'Brake' : 'Jump'; hudEl.reticle.classList.remove('hot'); setKeyLegend(on ? (v?.type === 'plane' ? 'plane' : 'pickup') : 'foot'); if (on) { hudEl.target.textContent = v?.name || 'Vehicle'; hudEl.prompt.textContent = isTouch ? (v?.type === 'plane' ? 'Push the stick up to throttle up, then up and down to climb and dive · sideways banks · Use gets out when stopped' : 'The stick drives and steers · Use gets out') : (v?.type === 'plane' ? 'W throttle up · S down · A D bank · Space or ↑ climb · ↓ dive · V cockpit · P bail out · E out when stopped' : 'W S drive · A D steer · V cab · E get out'); hud.setView(walk.first, false); } else { hudEl.target.textContent = ''; hudEl.prompt.textContent = ''; hud.setView(walk.first, walk.state.inside); } },
   setSpeed(sp, v) { const kmh = Math.round(Math.abs(sp) * 3.6); hudEl.target.textContent = v?.type === 'plane' ? `${v.name} · ${kmh} km/h · ${Math.max(0, Math.round(v.y - terrainY(v.x, v.z)))} m${v.airborne ? '' : ' · on the ground'}` : `Pickup · ${kmh} km/h`; },
   flash() {},
 };
 const isTouch = matchMedia('(pointer: coarse)').matches;
-const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, occluders, isTouch, hud,
+// the parachute: an orange and white canopy on eight lines, scaled up from the pack as it opens
+const chute = (() => {
+  const g = new THREE.Group(); g.visible = false;
+  const R = 3.3, Y = 3.7;
+  const geo = new THREE.SphereGeometry(R, 24, 7, 0, Math.PI * 2, 0, Math.PI * 0.5); geo.translate(0, Y - R * 0.55, 0);
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) { const a = Math.atan2(pos.getZ(i), pos.getX(i)); const white = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 8) % 2 === 0; col[i * 3] = white ? 0.95 : 1.0; col[i * 3 + 1] = white ? 0.94 : 0.26; col[i * 3 + 2] = white ? 0.9 : 0.04; }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const canopy = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide })); canopy.castShadow = true; g.add(canopy);
+  const lp = []; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; lp.push(0, 0.2, 0, Math.cos(a) * R * 0.98, Y - R * 0.55 + 0.1, Math.sin(a) * R * 0.98); }
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)), new THREE.LineBasicMaterial({ color: 0x6a6660 })); g.add(lines);
+  scene.add(g); return { group: g, canopy, lines };
+})();
+const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, occluders, isTouch, hud, chute,
   onEnter() {
     walkSaved = { pos: camera.position.clone(), tgt: controls.target.clone(), cut: cutTarget, explode: explodeTarget, solid: $('#solidBuilding').checked, labels: labelsOn, roof: dcRoof[0]?.visible ?? true, fov: camera.fov };
     camTween = null; controls.enabled = false; controls.autoRotate = false; stopTour(); stopStartup(); clearTimeout(idleT); walk.state.camDist = portrait ? 4.6 : 3.4;
@@ -3316,12 +3336,17 @@ const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, 
     if (ev === 'enter') { if (v.type === 'plane') { toast('Hold W to throttle up. It lifts off past 80 km/h and climbs on its own. Space or ↑ climbs faster, ↓ dives.'); analytics.event('fly'); } else { toast('W S drive · A D steer · V cab view · E get out'); objectives.complete('drive'); analytics.event('drive'); } audio.engine(true, 0); }
     else if (ev === 'exit') audio.engine(false, 0);
     else if (ev === 'landfirst') toast('Land and stop first. Throttle down with S, then brake with Space.');
+    else if (ev === 'toolow') toast('Too low to jump. Climb above 12 m first.');
+    else if (ev === 'bail') { toast('Canopy in two seconds. A D steer · W speed up · S flare for a soft landing.'); audio.engine(false, 0); objectives.complete('bail'); analytics.event('bail'); }
+    else if (ev === 'landed') toast('Down safely. The plane parks itself back on the runway.');
+    else if (ev === 'splat') { toast('Hard landing. Next time flare with S just before the ground.'); audio.footstep(true); }
+    else if (ev === 'gone') { if (v) parkAircraft(); }
     else { audio.engine(true, v.type === 'plane' ? 0.35 + v.throttle * 0.9 : Math.abs(v.speed) / 13); if (v.bump) { v.bump = 0; audio.footstep(true); } if (v.type === 'plane' && v.airborne && v.y - terrainY(v.x, v.z) > 30 && Math.hypot(v.x - 20, v.z + 20) < 130) objectives.complete('fly'); }
   },
   onKey(k) {
     if (k === 'm') toggleMap();
     else if (k === 'l') { lampOn = !lampOn; toast(lampOn ? 'Headlamp on' : 'Headlamp off'); }
-    else if (k === 'p') takePhoto();
+    else if (k === 'p') walk.bailOut?.();
     else if (k === '?') ui.help.classList.toggle('hidden');
     else if (k === 'escape' && siteMap.open) siteMap.show(false);
   },
@@ -3332,7 +3357,7 @@ let walkSaved = null;
 function setGhostSolid(mt, on) { if (!mt) return; const b = mt.userData.base; if (!b) return; if (on) { b.opacity = 1; b.transparent = false; b.depthWrite = true; mt.userData.pickThrough = false; } else { b.opacity = 0.1; b.transparent = true; b.depthWrite = false; mt.userData.pickThrough = true; } mt.opacity = b.opacity; mt.transparent = b.transparent; mt.depthWrite = b.depthWrite; mt.needsUpdate = true; }
 const WALK_SPAWN = { x: 3.0, z: 12.5, yaw: 0, pitch: -0.05 };
 
-// ------------------------------------------------------------------ game layer: toast, site map, fast travel, checklist, talking, photo, lamp
+// ------------------------------------------------------------------ game layer: toast, site map, fast travel, checklist, talking, lamp
 let toastT = null;
 function toast(msg, ok = false) { const el = $('#toast'); el.innerHTML = (ok ? '<span class="tick"></span>' : '') + msg; el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('show')); clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.classList.add('hidden'), 350); }, 3200); }
 const PLACES = [
@@ -3375,7 +3400,7 @@ const OBJECTIVES = [
   { id: 'talk', name: 'Talk to a plant worker' },
 ];
 OBJECTIVES.splice(4, 0, { id: 'badge', name: 'Take a visitor badge at the gatehouse' }, { id: 'code', name: 'Open the reactor hall keypad' });
-OBJECTIVES.push({ id: 'drive', name: 'Drive the pickup' }, { id: 'fly', name: 'Fly the aircraft over the plant' });
+OBJECTIVES.push({ id: 'drive', name: 'Drive the pickup' }, { id: 'fly', name: 'Fly the aircraft over the plant' }, { id: 'bail', name: 'Bail out with the parachute' });
 // locks: the control room wants the badge, the reactor hall wants the code from the gatehouse notice board
 (Array.isArray(SETTINGS.inventory) ? SETTINGS.inventory : []).forEach((k) => walk.grant(k));
 { const hall = WORLD.doors.find((d) => d.label === 'Reactor hall door'); if (hall) hall.lock = 'code'; if (walk.has('badge') && interiors.badge) { interiors.badge.visible = false; if (interiors.badgeTray) delete interiors.badgeTray.userData.item; } }
@@ -3463,12 +3488,8 @@ function updateSpeech(now) {
   if (_sh.z > 1) { speechEl.style.opacity = '0'; return; }
   speechEl.style.opacity = '1'; speechEl.style.left = ((_sh.x * 0.5 + 0.5) * W).toFixed(0) + 'px'; speechEl.style.top = ((-_sh.y * 0.5 + 0.5) * H - 10).toFixed(0) + 'px';
 }
-// photo: the next rendered frame is saved as a PNG
-let photoReq = false, lampOn = true;
-function takePhoto() { photoReq = true; }
-function savePhoto() {
-  try { canvas.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `microreactors-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Photo saved', true); analytics.event('photo'); }, 'image/png'); } catch (e) { toast('Could not save the photo'); }
-}
+// headlamp
+let lampOn = true;
 function enterWalk(spawn) { deselect(); walk.enter(spawn || WALK_SPAWN); }
 function exitWalk() { walk.exit(); if (movers.plane?.airborne) parkAircraft(); }
 $('#btnWalk').addEventListener('click', () => (walk.active ? exitWalk() : enterWalk()));
@@ -3746,8 +3767,7 @@ function animate() {
   watchFrame(dt, now);
   if (!walk.active && !cine.active && !attract.on) { updateHover(now); updateLabels(now); }
 
-  if (composer) { aoCam.position.copy(camera.position); aoCam.quaternion.copy(camera.quaternion); aoCam.updateMatrixWorld(); composer.render(); } else renderer.render(scene, camera);
-  if (photoReq) { photoReq = false; savePhoto(); }
+  if (composer) { if (gtao) gtao.enabled = !walk.active; aoCam.position.copy(camera.position); aoCam.quaternion.copy(camera.quaternion); aoCam.updateMatrixWorld(); composer.render(); } else renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
   drawLeaders(t);
 }

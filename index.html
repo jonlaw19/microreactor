@@ -287,6 +287,7 @@
             <label><input type="checkbox" data-layer="dcroof" id="dcRoofCb" checked> Data hall roof</label>
             <hr>
             <label><input type="checkbox" id="solidBuilding"> Solid building walls</label>
+            <label title="No multisampling or ambient occlusion and a 1.0 pixel ratio. Use it if you see black blocks. Takes effect after a reload."><input type="checkbox" id="safeRender"> Safe rendering</label>
             <div class="qrow"><span>Quality <em id="qualityLabel"></em></span><button class="mi qbtn on" data-q="auto">Auto</button><button class="mi qbtn" data-q="3">High</button><button class="mi qbtn" data-q="2">Medium</button><button class="mi qbtn" data-q="1">Low</button></div>
           </div>
         </div>
@@ -305,7 +306,7 @@
   <div id="walkHud" class="hidden" aria-hidden="true">
       <div id="wReticle"></div>
       <div id="wTargetWrap"><div id="wTarget"></div><div id="wPrompt"></div></div>
-      <div id="wKeys"><span><b>W S</b> walk</span><span><b>A D</b> turn</span><span><b>Shift</b> run</span><span><b>Space</b> jump</span><span><b>E</b> use</span><span><b>V</b> view</span><span><b>M</b> map</span><span><b>L</b> lamp</span><span><b>P</b> photo</span><span><b>Esc</b> exit</span></div>
+      <div id="wKeys"><span><b>W S</b> walk</span><span><b>A D</b> turn</span><span><b>Shift</b> run</span><span><b>Space</b> jump</span><span><b>E</b> use</span><span><b>V</b> view</span><span><b>M</b> map</span><span><b>L</b> lamp</span><span><b>Esc</b> exit</span></div>
       <div id="wTop"><span id="wView">Third person</span><button id="wMapBtn" class="tbtn" type="button">Map</button><button id="wViewBtn" class="tbtn" type="button">View</button><button id="wExit" class="tbtn" type="button">Exit walk</button></div>
       <canvas id="minimap" width="180" height="180" aria-label="Minimap"></canvas>
       <canvas id="compass" width="260" height="26" aria-label="Compass"></canvas>
@@ -370,7 +371,7 @@
         <b>Weather</b><span>Calm, breezy, or a thunderstorm</span>
         <b>Sound</b><span>Synthesized plant soundscape. Off until you turn it on</span>
         <b>Links</b><span>Add #core, #drums, or any part id to the URL to open it</span>
-        <b>Keys</b><span>/ search · L labels · T tour · R reset · F fullscreen · P photo · ? help · Esc close</span>
+        <b>Keys</b><span>/ search · L labels · T tour · R reset · F fullscreen · ? help · Esc close</span>
       </div>
       <div class="eyebrow hsub"><span class="dot"></span>On foot</div>
       <div class="hgrid">
@@ -378,9 +379,9 @@
         <b>Use · E</b><span>Doors, ladders, consoles, the SCRAM button, workers, the badge, the pickup, the plane</span>
         <b>View · V</b><span>Third or first person. Indoors the view switches to your own eyes</span>
         <b>Map · M</b><span>Site map, fast travel, and the field checklist</span>
-        <b>More</b><span>L headlamp · P photo · Esc exit</span>
+        <b>More</b><span>L headlamp · Esc exit</span>
         <b>Pickup</b><span>W S drive · A D steer · V cab · E get out</span>
-        <b>Aircraft</b><span>On the airfield north of the road. W throttle up · S down · A D bank · Space or ↑ climb · ↓ dive · Space brakes on the ground · V cockpit · E out once stopped</span>
+        <b>Aircraft</b><span>On the airfield north of the road. W throttle up · S down · A D bank · Space or ↑ climb · ↓ dive · Space brakes on the ground · V cockpit · P bails out with a parachute · E out once stopped</span>
         <b>Keypad</b><span>The reactor hall door wants a code. The gatehouse notice board says where to find it</span>
       </div>
       <hr class="rule">

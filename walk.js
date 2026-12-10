@@ -76,13 +76,14 @@ export function updateDoors(dt) {
 }
 
 // ------------------------------------------------------------------ controller
-export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit, onInteract, onStep, onDoor, onKey: onExtraKey, onVehicle, pickables, occluders = [], isTouch = false, hud }) {
+export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit, onInteract, onStep, onDoor, onKey: onExtraKey, onVehicle, pickables, occluders = [], isTouch = false, hud, chute = null }) {
   const S = {
     active: false, first: false, pos: new THREE.Vector3(1, 0, 11), vy: 0, grounded: true, yaw: Math.PI, pitch: -0.08,
     keys: new Set(), look: { dx: 0, dy: 0 }, joy: { x: 0, y: 0 }, run: false, moving: 0, phase: 0, bob: 0, camDist: 3.4,
     inside: false, prefFirst: { in: true, out: false }, // indoors defaults to your own eyes, outdoors to the figure
     lookT: 0, vehicle: null, inventory: new Set(),
     saved: null, reticle: null, lastPick: 0, jumpReq: false, headYaw: 0, frozen: false, lastStepSign: 1, ladder: null, ladderT: 0,
+    chute: null, autoPlane: null, // parachute descent, and the aircraft flying on by itself after you bail out
   };
   const ray = new THREE.Raycaster();
   const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _mv = new THREE.Vector3(), _c = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -206,6 +207,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
 
   // ---- reticle / interaction
   function pick() {
+    if (S.chute) return null;
     const origin = _c, dir = _f;
     camera.getWorldDirection(dir);
     if (S.first) origin.copy(camera.position); else origin.copy(S.pos).add(new THREE.Vector3(0, PLAYER.eye, 0));
@@ -324,6 +326,52 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     hud?.setSpeed?.(v.speed, v); onVehicle?.(v, 'drive', dt);
   }
 
+  // ---- parachute: a short free fall, then the canopy blooms and you steer down. The plane flies on by itself and parks itself later.
+  function updateChute(dt, turnIn) {
+    const C = S.chute, K = S.keys; C.t += dt;
+    const open = THREE.MathUtils.smoothstep(C.t, 0.5, 1.7); C.open = open;
+    if (turnIn) S.yaw += turnIn * 1.5 * open * dt;
+    S.pitch = THREE.MathUtils.clamp(S.pitch, -1.0, 0.6);
+    const fwdK = K.has('w') || K.has('arrowup') || S.joy.y < -0.3, flare = K.has('s') || K.has('arrowdown') || S.joy.y > 0.3;
+    const drift = open * (fwdK ? 7.5 : flare ? 1.5 : 4.5);
+    // the plane's speed bleeds off as the canopy takes the load
+    const k = Math.min(1, dt * (0.4 + 2.5 * open)); C.vx -= C.vx * k; C.vz -= C.vz * k;
+    const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw);
+    const tvy = open > 0.05 ? -4.6 + (flare ? 1.4 : 0) - (fwdK ? 0.8 : 0) : -24;
+    S.vy += (tvy - S.vy) * Math.min(1, dt * (open > 0.05 ? 1.2 + 2.5 * open : 0.35)); if (S.vy < -24) S.vy = -24;
+    const feet = S.pos.y;
+    _t.set(S.pos.x + (C.vx + fx * drift) * dt, feet, S.pos.z + (C.vz + fz * drift) * dt);
+    resolve(_t, feet); S.pos.x = THREE.MathUtils.clamp(_t.x, -300, 300); S.pos.z = THREE.MathUtils.clamp(_t.z, -300, 300);
+    S.pos.y += S.vy * dt;
+    const fl = floorAt(S.pos.x, S.pos.z, S.pos.y + 0.5);
+    S.moving = 0.3; S.moveYaw = S.yaw + Math.PI; S.grounded = false;
+    if (chute) { chute.group.visible = open > 0.01; chute.group.position.set(S.pos.x, S.pos.y + 1.35, S.pos.z); chute.group.rotation.set(Math.sin(C.t * 1.1) * 0.05 * open - (fwdK ? 0.12 : 0), S.yaw, -turnIn * 0.22 * open + Math.sin(C.t * 0.8) * 0.04 * open, 'YXZ'); chute.group.scale.setScalar(Math.max(0.02, open)); }
+    if (S.pos.y <= fl) { // touchdown
+      S.pos.y = fl; S.vy = 0; S.grounded = true; const hard = tvy < -8; S.chute = null; if (chute) chute.group.visible = false;
+      S.first = S.prefFirst.out; if (rig) rig.root.visible = !S.first; hud?.setChute?.(false); onVehicle?.(null, hard ? 'splat' : 'landed');
+    }
+    // camera: behind and a little above, looking at the figure with the canopy over it
+    _q.setFromEuler(new THREE.Euler(Math.min(S.pitch, 0.25), S.yaw, 0, 'YXZ'));
+    const back = new THREE.Vector3(0, 0, 1).applyQuaternion(_q);
+    _c.set(S.pos.x, S.pos.y + 1.6, S.pos.z).addScaledVector(back, 9.5); _c.y += 1.6;
+    const gy = terrainY(_c.x, _c.z) + 0.8; if (_c.y < gy) _c.y = gy;
+    camera.position.lerp(_c, Math.min(1, dt * 6)); camera.lookAt(S.pos.x, S.pos.y + 1.6 + 1.0 * open, S.pos.z); camera.updateMatrixWorld();
+    if (rig) { rig.root.position.copy(S.pos); rig.root.rotation.y = S.yaw + Math.PI; rig.root.visible = true;
+      rig.armL.rotation.x = rig.armR.rotation.x = -2.9 * open - 0.4 * (1 - open); rig.foreL.rotation.x = rig.foreR.rotation.x = -0.3;
+      rig.thighL.rotation.x = -0.35 + 0.15 * open; rig.thighR.rotation.x = -0.25; rig.shinL.rotation.x = 0.8; rig.shinR.rotation.x = 0.7; rig.head.rotation.y = 0; }
+    updateDoors(dt);
+  }
+  function autopilot(dt) {
+    const v = S.autoPlane; if (!v) return;
+    v.throttle = 0.8; v.speed += (30 - v.speed) * Math.min(1, dt * 0.5); v.pitch += ((v.y < 70 ? 0.08 : 0) - v.pitch) * Math.min(1, dt); v.roll += (0 - v.roll) * Math.min(1, dt * 2);
+    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    v.x += fx * v.speed * dt; v.z += fz * v.speed * dt; v.vy = v.speed * Math.sin(v.pitch); v.y += v.vy * dt;
+    v.group.position.set(v.x, v.y - v.gear, v.z); v.group.rotation.set(v.roll, v.yaw + Math.PI / 2, v.pitch, 'YZX');
+    if (v.prop) v.prop.rotation.x += 50 * dt;
+    if (v.box) { v.box.open = true; v.box.y0 = v.y; v.box.y1 = v.y + 2.6; }
+    if (Math.abs(v.x) > 290 || Math.abs(v.z) > 290 || v.y > 220) { S.autoPlane = null; v.autopilot = false; onVehicle?.(v, 'gone'); }
+  }
+
   // ---- public api
   const api = {
     get active() { return S.active; }, get first() { return S.first; }, state: S,
@@ -341,6 +389,8 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     exit() {
       if (!S.active) return;
       S.active = false; S.keys.clear(); S.run = false; S.joy.x = S.joy.y = 0; S.ladder = null;
+      if (S.chute) { S.chute = null; if (chute) chute.group.visible = false; S.pos.y = floorAt(S.pos.x, S.pos.z, S.pos.y); S.vy = 0; S.grounded = true; hud?.setChute?.(false); }
+      if (S.autoPlane) { const v = S.autoPlane; S.autoPlane = null; v.autopilot = false; onVehicle?.(v, 'gone'); }
       if (S.vehicle) { const v = S.vehicle; S.vehicle = null; v.speed = 0; v.throttle = 0; if (v.box) v.box.open = false; S.first = S.prefFirst[S.inside ? 'in' : 'out']; hud?.setVehicle?.(false); onVehicle?.(v, 'exit'); }
       if (document.pointerLockElement === dom) document.exitPointerLock();
       if (rig) rig.root.visible = false;
@@ -353,6 +403,17 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     has(key) { return S.inventory.has(key); },
     /** Climb into a vehicle: the figure hides, the camera chases the truck, W A S D drive it. */
     enterVehicle(v) { if (S.vehicle || S.ladder) return; S.vehicle = v; v.speed = 0; v.steer = 0; if (v.box) v.box.open = true; S.first = false; if (rig) rig.root.visible = false; S.keys.clear(); hud?.setVehicle?.(true); onVehicle?.(v, 'enter'); },
+    /** P in the air: jump out of the aircraft. Needs 12 m of height. */
+    bailOut() {
+      const v = S.vehicle; if (!v || v.type !== 'plane') return;
+      if (!v.airborne || v.y - terrainY(v.x, v.z) < 12) { onVehicle?.(v, 'toolow'); return; }
+      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+      S.vehicle = null; v.autopilot = true; S.autoPlane = v;
+      S.pos.set(v.x - fx * 2.5 + fz * 1.6, v.y - v.gear - 0.6, v.z - fz * 2.5 - fx * 1.6); S.vy = Math.min(2, v.vy) - 1;
+      S.chute = { t: 0, open: 0, vx: fx * v.speed * 0.8, vz: fz * v.speed * 0.8 };
+      S.yaw = v.yaw; S.pitch = -0.2; S.first = false; S.keys.clear();
+      if (rig) rig.root.visible = true; hud?.setVehicle?.(false); hud?.setChute?.(true); onVehicle?.(v, 'bail');
+    },
     exitVehicle() {
       const v = S.vehicle; if (!v) return;
       if (v.type === 'plane' && (v.airborne || Math.abs(v.speed) > 1.5)) { onVehicle?.(v, 'landfirst'); return; }
@@ -368,6 +429,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     clear(x, z, y0) { const base = y0 ?? terrainY(x, z); const y = floorAt(x, z, base + 1.6); _t.set(x, y + 0.9, z); return !pointBlocked(_t, PLAYER.r) && Math.abs(y - base) < 1.5; },
     teleport(x, z, yaw, pitch, y = 0) { S.pos.set(x, floorAt(x, z, y + 1), z); if (yaw !== undefined) S.yaw = yaw; if (pitch !== undefined) S.pitch = pitch; S.vy = 0; api.update(0.016); },
     interact() {
+      if (S.chute) return;
       if (S.vehicle) { api.exitVehicle(); return; }
       const t = S.reticle;
       if (!t) return;
@@ -390,7 +452,9 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
       S.yaw -= S.look.dx * sens; S.pitch -= S.look.dy * sens; S.look.dx = S.look.dy = 0;
       // A and D turn you, and the camera follows; the mouse is only for looking around
       const turnIn = ((S.keys.has('a') || S.keys.has('arrowleft')) ? 1 : 0) - ((S.keys.has('d') || S.keys.has('arrowright')) ? 1 : 0) - (Math.abs(S.joy.x) > 0.12 ? S.joy.x : 0);
+      if (S.autoPlane) autopilot(dt);
       if (S.vehicle) { driveVehicle(dt, turnIn); return; }
+      if (S.chute) { updateChute(dt, turnIn); return; }
       if (turnIn) { S.yaw += turnIn * 2.3 * dt; S.lookT = nowT; }
       S.pitch = THREE.MathUtils.clamp(S.pitch, -1.25, 1.1);
       // move

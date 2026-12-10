@@ -46,7 +46,7 @@ Live: **https://jonlaw19.github.io/microreactor/**
 - **Drive the pickup**: E at the pickup by the control building. `W S` drive, `A D` steer, `E` gets out. A bicycle model with corner checks against the colliders, a chase camera, and a synthesized engine.
 - **Fly the plane**: an airfield north of the road has a 200 m runway, an apron, a hangar, and a light aircraft. E boards it. `W S` set the throttle, `A D` steer on the ground and bank in the air, `Space` or the up arrow climbs, the down arrow dives (`R F` work too), and `Space` brakes on the ground. Full throttle climbs on its own. It rotates past 80 km/h, stalls below about 47 km/h, tops out at 150 m, and turns back at the edge of the world. `V` gives a cockpit view. Land anywhere flat; the HUD shows speed and height. The site map has a fast-travel pin for it.
 - **Live gauges**: six canvas panels in the world (net electric, dry cooler, sodium loop, hall load, battery, plant status) redraw from the plant model once a second when you are within 60 m.
-- **Workers you can talk to**: press E on a worker for a line about their job. They stop and face you. **L** toggles the headlamp. **P** saves a photo of the frame as a PNG, in walk or orbit mode.
+- **Workers you can talk to**: press E on a worker for a line about their job. They stop and face you. **L** toggles the headlamp.
 - **Views**: Reactor, Core section, Top-down, Power train, Data center, Whole site, Reactor park, Intro tour.
 - **Weather**: calm evening, breezy, or a thunderstorm. Wind moves the leaves, grass, clouds, smoke, and turbines together. The storm darkens the sky, wets the ground, adds rain, and flashes lightning with thunder a moment later.
 - **Sound**: a synthesized soundscape with positional sources. Off by default; the Sound button turns it on. Indoors, the outdoor sources duck.
@@ -55,7 +55,7 @@ Live: **https://jonlaw19.github.io/microreactor/**
 - **Light**: fixture cones and dust motes indoors in walk mode, heat haze over the generator stacks, the cooler, and the decay-heat stack, and lightning in a storm.
 - **Layers**: building, silo, vessels, sodium, data hall roof, solid walls, quality.
 - Animations: sodium flow (hot and cold), electricity flow from generator to servers, rotating control drums, fuel glow, turbine coupling, cooler fans, server LEDs.
-- Keys: `/` search · `L` labels · `T` tour · `R` reset · `F` fullscreen · `P` photo · `?` help · `Esc` close.
+- Keys: `/` search · `L` labels · `T` tour · `R` reset · `F` fullscreen · `?` help · `Esc` close.
 
 ## Rendering
 

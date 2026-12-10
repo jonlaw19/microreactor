@@ -372,7 +372,7 @@ body.walking #labels, body.walking #hint, body.walking #tip { display: none !imp
 #travelFade { position: absolute; inset: 0; background: #0d0a05; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 50; }
 #travelFade.on { opacity: 1; }
 body.photo #tools, body.photo #walkHud, body.photo #labels, body.photo #stamp, body.photo .ruler-v, body.photo .ruler-h, body.photo #card, body.photo #tip, body.photo #hint { visibility: hidden !important; }
-@media (pointer: coarse) { #compass { top: 58px; } #toast { bottom: calc(var(--barH, 60px) + 112px); } body.driving #wTargetWrap { bottom: calc(var(--barH, 60px) + 172px); } body.inPickup #wJump { display: none; } }
+@media (pointer: coarse) { #compass { top: 58px; } #toast { bottom: calc(var(--barH, 60px) + 112px); } body.driving #wTargetWrap, body.chuting #wTargetWrap { bottom: calc(var(--barH, 60px) + 172px); } body.inPickup #wJump { display: none; } }
 /* phones: buttons top right, compass under them, a smaller minimap below the compass line */
 @media (max-width: 720px) { #wView { display: none; } #compass { width: 180px; margin-left: -90px; top: 50px; } #minimap { width: 110px; height: 110px; left: 10px; top: 88px; } }
 
@@ -391,7 +391,8 @@ body.photo #tools, body.photo #walkHud, body.photo #labels, body.photo #stamp, b
 .kpBox.shake { animation: kpShake .35s; }
 @keyframes kpShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
 body.driving #wReticle { display: none; }
-body.driving #wTargetWrap { left: 50%; top: auto; bottom: calc(var(--barH, 60px) + 72px); transform: translateX(-50%); text-align: center; max-width: min(560px, 86vw); }
+body.driving #wTargetWrap, body.chuting #wTargetWrap { left: 50%; top: auto; bottom: calc(var(--barH, 60px) + 72px); transform: translateX(-50%); text-align: center; max-width: min(560px, 86vw); }
+body.chuting #wReticle, body.chuting #wJump { display: none; }
 body.driving #wTarget { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 
 /* site map overlay */
