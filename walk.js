@@ -7,8 +7,9 @@ import * as THREE from 'three';
 // box: {x0,x1,y0,y1,z0,z1}   cyl: {x,z,r,y0,y1}   surf: {x0,x1,z0,z1, y:number|fn(x,z)}   door: see makeDoor
 export const WORLD = { boxes: [], cyls: [], rings: [], surfs: [], doors: [], ladders: [], solidMeshes: [], underground: [] };
 /** Inside these rectangles the terrain is a roof, not a floor: tunnels and rooms below ground level. */
-export function addUnderground(x0, x1, z0, z1) { const u = { x0, x1, z0, z1 }; WORLD.underground.push(u); return u; }
-export function isUnderground(x, z) { for (const u of WORLD.underground) if (x > u.x0 && x < u.x1 && z > u.z0 && z < u.z1) return true; return false; }
+/** A region with built space below the terrain. Inside it the terrain is overhead, not a floor, but only for feet below `top`: anyone walking on the ground above still stands on the ground. */
+export function addUnderground(x0, x1, z0, z1, top = Infinity) { const u = { x0, x1, z0, z1, top }; WORLD.underground.push(u); return u; }
+export function isUnderground(x, z, feet = -Infinity) { for (const u of WORLD.underground) if (x > u.x0 && x < u.x1 && z > u.z0 && z < u.z1 && feet < u.top) return true; return false; }
 export const PLAYER = { r: 0.32, h: 1.72, eye: 1.62, step: 0.46, walk: 2.2, run: 6.4, jump: 3.6, climb: 1.8 };
 
 export function addBox(x0, x1, y0, y1, z0, z1, extra) { const b = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), ...extra }; WORLD.boxes.push(b); return b; }
@@ -80,7 +81,7 @@ export function updateDoors(dt) {
 }
 
 // ------------------------------------------------------------------ controller
-export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit, onInteract, onStep, onDoor, onKey: onExtraKey, onVehicle, onSwim, onMantle, pickables, occluders = [], isTouch = false, hud, chute = null, water = null }) {
+export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit, onInteract, onStep, onDoor, onKey: onExtraKey, onVehicle, onSwim, onMantle, onRest, pickables, occluders = [], isTouch = false, hud, chute = null, water = null }) {
   // water: { x, z, rx, rz, y } an elliptical pond; deep enough and you swim
   const inWater = (x, z) => !!water && Math.hypot((x - water.x) / water.rx, (z - water.z) / water.rz) < 1.3;
   const S = {
@@ -88,7 +89,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     keys: new Set(), look: { dx: 0, dy: 0 }, joy: { x: 0, y: 0 }, run: false, moving: 0, phase: 0, bob: 0, camDist: 3.4, swim: false,
     inside: false, prefFirst: { in: true, out: false }, // indoors defaults to your own eyes, outdoors to the figure
     lookT: 0, vehicle: null, inventory: new Set(),
-    saved: null, reticle: null, lastPick: 0, jumpReq: false, headYaw: 0, frozen: false, lastStepSign: 1, ladder: null, ladderT: 0, mantle: null, carried: false,
+    saved: null, reticle: null, lastPick: 0, jumpReq: false, headYaw: 0, frozen: false, lastStepSign: 1, ladder: null, ladderT: 0, mantle: null, carried: false, rest: null,
     chute: null, autoPlane: null, // parachute descent, and the aircraft flying on by itself after you bail out
   };
   const ray = new THREE.Raycaster();
@@ -99,7 +100,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
   function floorAt(x, z, feet) {
     const lim = feet + PLAYER.step;
     // below ground the terrain is overhead, so it only counts as a floor when nothing built lies underneath
-    const under = isUnderground(x, z); let y = under ? -1e9 : terrainY(x, z);
+    const under = isUnderground(x, z, feet); let y = under ? -1e9 : terrainY(x, z);
     for (const s of WORLD.surfs) {
       let inside, yy;
       if (s.disc) { inside = Math.hypot(x - s.x, z - s.z) <= s.r; yy = s.y; } else { inside = x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1; yy = typeof s.y === 'function' ? s.y(x, z) : s.y; }
@@ -230,13 +231,18 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
 
   // ---- reticle / interaction
   function pick() {
-    if (S.chute) return null;
+    if (S.chute || S.rest) return null;
     const origin = _c, dir = _f;
     camera.getWorldDirection(dir);
     if (S.first) origin.copy(camera.position); else origin.copy(S.pos).add(new THREE.Vector3(0, PLAYER.eye, 0));
     ray.set(origin, dir); ray.far = 60; ray.layers.enableAll();
     // ladders: near the base, facing the wall
-    if (!S.ladder) for (const L of WORLD.ladders) { const sx = L.x + L.nx * 0.5, sz = L.z + L.nz * 0.5; if (Math.hypot(S.pos.x - sx, S.pos.z - sz) < 0.9 && S.pos.y < L.y1 - 0.5 && S.pos.y > L.y0 - 0.5) { const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw); if (fx * -L.nx + fz * -L.nz > 0.5) return { ladder: L, dist: 1 }; } }
+    if (!S.ladder) for (const L of WORLD.ladders) {
+      const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw);
+      const sx = L.x + L.nx * 0.5, sz = L.z + L.nz * 0.5; if (Math.hypot(S.pos.x - sx, S.pos.z - sz) < 0.9 && S.pos.y < L.y1 - 0.5 && S.pos.y > L.y0 - 0.5) { if (fx * -L.nx + fz * -L.nz > 0.5) return { ladder: L, dist: 1 }; }
+      // from the top: stand on the landing behind the ladder, face the drop, and climb down
+      const tx = L.x - L.nx * 0.8, tz = L.z - L.nz * 0.8; if (Math.abs(S.pos.y - L.y1) < 0.6 && Math.hypot(S.pos.x - tx, S.pos.z - tz) < 1.0 && L.y1 - L.y0 > 1.5) { if (fx * L.nx + fz * L.nz > 0.5) return { ladder: L, top: true, dist: 1 }; }
+    }
     if (S.vehicle) return null;
     const list = pickables.concat(WORLD.doors.map((d) => d.mesh), occluders);
     const hits = ray.intersectObjects(list, true);
@@ -413,7 +419,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     },
     exit() {
       if (!S.active) return;
-      S.active = false; S.keys.clear(); S.run = false; S.joy.x = S.joy.y = 0; S.ladder = null;
+      S.active = false; S.keys.clear(); S.run = false; S.joy.x = S.joy.y = 0; S.ladder = null; if (S.rest) { const r = S.rest; S.rest = null; S.pos.set(r.exit.x, r.exit.y ?? r.y, r.exit.z); hud?.setRest?.(false); onRest?.(false); }
       if (S.chute) { S.chute = null; if (chute) chute.group.visible = false; S.pos.y = floorAt(S.pos.x, S.pos.z, S.pos.y); S.vy = 0; S.grounded = true; hud?.setChute?.(false); }
       if (S.autoPlane) { const v = S.autoPlane; S.autoPlane = null; v.autopilot = false; onVehicle?.(v, 'gone'); }
       if (S.vehicle) { const v = S.vehicle; S.vehicle = null; v.speed = 0; v.throttle = 0; if (v.box) v.box.open = false; S.first = S.prefFirst[S.inside ? 'in' : 'out']; hud?.setVehicle?.(false); onVehicle?.(v, 'exit'); }
@@ -439,6 +445,9 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
       S.yaw = v.yaw; S.pitch = -0.2; S.first = false; S.keys.clear();
       if (rig) rig.root.visible = true; hud?.setVehicle?.(false); hud?.setChute?.(true); onVehicle?.(v, 'bail');
     },
+    /** Lie down on something: the view comes from the pillow, looking where the bed faces. exit is where you get up. */
+    rest({ x, y, z, yaw, pitch = 0.22, eye = 0.55, exit }) { if (S.rest || S.vehicle || S.ladder || S.chute) return; S.rest = { x, y, z, yaw, eye, exit: exit || { x: x + 1.2, y, z } }; S.pos.set(x, y, z); S.yaw = yaw; S.pitch = pitch; S.vy = 0; S.keys.clear(); S.first = true; if (rig) rig.root.visible = false; hud?.setView?.(true, S.inside); hud?.setRest?.(true); onRest?.(true); },
+    stand() { if (!S.rest) return; const r = S.rest; S.rest = null; S.pos.set(r.exit.x, r.exit.y ?? r.y, r.exit.z); S.pos.y = floorAt(S.pos.x, S.pos.z, S.pos.y + 1); S.pitch = -0.05; S.first = S.prefFirst[S.inside ? 'in' : 'out']; if (rig) rig.root.visible = !S.first; hud?.setView?.(S.first, S.inside); hud?.setRest?.(false); onRest?.(false); },
     exitVehicle() {
       const v = S.vehicle; if (!v) return;
       if (v.type === 'plane' && (v.airborne || Math.abs(v.speed) > 1.5)) { onVehicle?.(v, 'landfirst'); return; }
@@ -454,6 +463,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     clear(x, z, y0) { const base = y0 ?? terrainY(x, z); const y = floorAt(x, z, base + 1.6); _t.set(x, y + 0.9, z); return !pointBlocked(_t, PLAYER.r) && Math.abs(y - base) < 1.5; },
     teleport(x, z, yaw, pitch, y = 0) { S.pos.set(x, floorAt(x, z, y + 1), z); if (yaw !== undefined) S.yaw = yaw; if (pitch !== undefined) S.pitch = pitch; S.vy = 0; api.update(0.016); },
     interact() {
+      if (S.rest) { api.stand(); return; }
       if (S.chute) return;
       if (S.vehicle) { api.exitVehicle(); return; }
       const t = S.reticle;
@@ -462,7 +472,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
       else if (t.item) onInteract?.({ item: t.item, object: t.object });
       else if (t.use) onInteract?.({ use: t.use, object: t.object, point: t.point });
       else if (t.vehicle) api.enterVehicle(t.vehicle);
-      else if (t.ladder) { S.ladder = t.ladder; S.ladderT = 0; }
+      else if (t.ladder) { S.ladder = t.ladder; S.ladderT = 0; if (t.top) { S.pos.y = t.ladder.y1 - 0.4; S.pos.x = t.ladder.x + t.ladder.nx * 0.42; S.pos.z = t.ladder.z + t.ladder.nz * 0.42; } }
       else if (t.scram) onInteract?.({ scram: true });
       else if (t.console) onInteract?.({ console: true });
       else if (t.npc !== undefined) onInteract?.({ npc: t.npc });
@@ -479,6 +489,14 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
       // A and D turn you, and the camera follows; the mouse is only for looking around
       const turnIn = ((S.keys.has('a') || S.keys.has('arrowleft')) ? 1 : 0) - ((S.keys.has('d') || S.keys.has('arrowright')) ? 1 : 0) - (Math.abs(S.joy.x) > 0.12 ? S.joy.x : 0);
       if (S.autoPlane) autopilot(dt);
+      if (S.rest) { // lying down: look around from the pillow, any move key or a jump gets you up
+        const r = S.rest; S.pos.set(r.x, r.y, r.z);
+        S.yaw = THREE.MathUtils.clamp(S.yaw, r.yaw - 1.4, r.yaw + 1.4); S.pitch = THREE.MathUtils.clamp(S.pitch, -0.35, 1.2);
+        _q.setFromEuler(new THREE.Euler(S.pitch, S.yaw, 0, 'YXZ')); camera.position.set(r.x, r.y + r.eye, r.z); camera.quaternion.copy(_q); camera.updateMatrixWorld();
+        S.moving = 0; S.grounded = true; S.vy = 0;
+        if (S.jumpReq || turnIn || S.keys.has('w') || S.keys.has('s') || S.keys.has('arrowup') || S.keys.has('arrowdown') || Math.abs(S.joy.y) > 0.3) api.stand();
+        S.jumpReq = false; return;
+      }
       if (S.vehicle) { driveVehicle(dt, turnIn); return; }
       if (S.chute) { updateChute(dt, turnIn); return; }
       if (turnIn) { S.yaw += turnIn * 2.3 * dt; S.lookT = nowT; }
@@ -535,7 +553,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
         if (S.pos.y <= fl) { S.pos.y = fl; S.vy = 0; S.grounded = true; } else S.grounded = false;
       }
       if (!swim && S.grounded && S.pos.y > fl + 0.02) { S.pos.y -= Math.min(S.pos.y - fl, 6 * dt); if (S.pos.y - fl > 0.6) S.grounded = false; }
-      if (S.pos.y < (isUnderground(S.pos.x, S.pos.z) ? -40 : -3)) { S.pos.set(1, 0, 11); S.vy = 0; } // fell out of the world
+      if (S.pos.y < (isUnderground(S.pos.x, S.pos.z, S.pos.y) ? -40 : -3)) { S.pos.set(1, 0, 11); S.vy = 0; } // fell out of the world
       }
       }
       // doors you opened close behind you

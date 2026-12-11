@@ -557,7 +557,7 @@ function vnoise(x, z) { // 2-octave value noise
 }
 const sstep = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const POND = { x: -48, z: -26, rx: 17, rz: 11 };
-const TERRAIN_HOLES = [[220, 228, 156, 184]]; // cell-aligned (4 m): the ground over the mine's decline
+const TERRAIN_HOLES = [[220, 228, 152, 156]]; // cell-aligned (4 m) cuts in the ground mesh: the shaft collar in the mine chamber, so you see down the shaft and not the grass
 let pondWater = null, ripple = null;
 const windMats = [], uvScaleMats = [], wetMats = [], grassTufts = [], detailMats = [], HALOS = [], postPatch = [];
 /** Warm fixture material. Brighter than 1.0 so bloom and AgX keep it reading as a light source. */
@@ -3335,15 +3335,17 @@ const KEY_LEGEND = {
   pickup: [['W S', 'drive'], ['A D', 'steer'], ['V', 'cab'], ['H', 'horn'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
   plane: [['W S', 'throttle'], ['A D', 'bank'], ['Space ↑', 'climb'], ['↓', 'dive'], ['V', 'cockpit'], ['P', 'bail out'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
   chute: [['A D', 'steer'], ['W', 'speed'], ['S', 'flare'], ['M', 'map'], ['Esc', 'exit']],
+  rest: [['Mouse', 'look'], ['E', 'get up'], ['C', 'photo'], ['Esc', 'exit']],
 };
 function setKeyLegend(kind) { if (hudEl.keys) hudEl.keys.innerHTML = KEY_LEGEND[kind].map(([k, v]) => `<span><b>${k}</b> ${v}</span>`).join(''); }
 const hud = {
   joy: hudEl.joy, knob: hudEl.knob,
+  setRest(on) { document.body.classList.toggle('resting', on); setKeyLegend(on ? 'rest' : 'foot'); hudEl.reticle.classList.remove('hot'); if (on) { hudEl.target.textContent = 'Sunbed'; hudEl.prompt.textContent = 'Get up' + (isTouch ? ' · tap' : ' · E'); } else { hudEl.target.textContent = ''; hudEl.prompt.textContent = ''; } },
   setTarget(t) {
-    if (!t) { hudEl.target.textContent = ''; hudEl.prompt.textContent = ''; hudEl.reticle.classList.remove('hot'); return; }
+    if (!t) { if (walk.state.rest) return; hudEl.target.textContent = ''; hudEl.prompt.textContent = ''; hudEl.reticle.classList.remove('hot'); return; }
     hudEl.reticle.classList.add('hot');
     if (t.door) { hudEl.target.textContent = t.door.label; const locked = t.door.lock && !walk.has(t.door.lock); hudEl.prompt.textContent = locked ? (t.door.lock === 'badge' ? 'Locked · badge required' : t.door.lock === 'deed' ? 'Locked · for sale at Critical Mass' : 'Keypad' + (isTouch ? ' · tap' : ' · E')) : (t.door.target > 0.5 ? 'Close' : 'Open') + (isTouch ? ' · tap' : ' · E'); }
-    else if (t.ladder) { hudEl.target.textContent = t.ladder.label; hudEl.prompt.textContent = 'Climb' + (isTouch ? ' · tap' : ' · E'); }
+    else if (t.ladder) { hudEl.target.textContent = t.ladder.label; hudEl.prompt.textContent = (t.top ? 'Climb down' : 'Climb') + (isTouch ? ' · tap' : ' · E'); }
     else if (t.scram) { hudEl.target.textContent = 'Emergency shutdown'; hudEl.prompt.textContent = (sim.scram ? 'Already tripped' : 'Press' + (isTouch ? ' · tap' : ' · E')); }
     else if (t.console) { hudEl.target.textContent = 'Operator console'; hudEl.prompt.textContent = walk.state.frozen ? 'Esc · leave console' : 'Operate' + (isTouch ? ' · tap' : ' · E'); }
     else if (t.npc !== undefined) { hudEl.target.textContent = 'Plant worker'; hudEl.prompt.textContent = 'Talk' + (isTouch ? ' · tap' : ' · E'); }
@@ -3373,6 +3375,7 @@ const chute = (() => {
   scene.add(g); return { group: g, canopy, lines };
 })();
 const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, occluders, isTouch, hud, chute, water: { ...POND, y: -0.12 },
+  onRest(on) { setGolden(on ? 1 : 0); if (!on) audio.click(); },
   onMantle(on) { if (on) { audio.footstep(true); if (objectives.complete('fence')) toast('<b>Over the fence</b> · Space at any fence climbs it. The guard pretends not to see.', true); } },
   onSwim(on) { if (on) { audio.splash?.(); if (objectives.complete('swim')) toast('<b>Swimming</b> · the pond is two metres deep in the middle. The duck does not mind.', true); } else audio.splash?.(0.5); if (ripple) ripple.visible = on; },
   onEnter() {

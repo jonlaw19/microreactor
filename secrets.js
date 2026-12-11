@@ -4,6 +4,7 @@
 // in a bunker to the west, with a vault. Server halls inside the data hall. A few small jokes around the site.
 // Static pieces are merged per material and per place, so each place costs a handful of draw calls.
 import * as THREE from 'three';
+import { addLadder } from './walk.js';
 
 export function createSecrets(ctx) {
   const { scene, M, G, mat, scenery, addBox, addCyl, addRing, addSurf, addUnderground, makeDoor, doorLeaf, terrainY, halo, litMat, TX, withSet, tiled, texChainlink, occluders, INDOORS, HARD, DETAIL, rig, wetMats, MOD_Y, POND, BGU, movers, dc } = ctx;
@@ -139,7 +140,8 @@ export function createSecrets(ctx) {
   /** Hollow room: floor slab, four walls with optional openings, ceiling. Openings: [{wall:'n'|'s'|'e'|'w', a0, a1, y1}]. n is the low-z wall. */
   function room(x0, x1, z0, z1, y0, h, wallMat, floorMat, ceilMat, openings = [], thick = 0.5) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    solid(G.box(x1 - x0 + thick * 2, 0.12, z1 - z0 + thick * 2), floorMat, { x: cx, y: y0 + 0.04, z: cz }); addSurf(x0 - thick, x1 + thick, z0 - thick, z1 + thick, y0 + 0.1);
+    if (floorMat) solid(G.box(x1 - x0 + thick * 2, 0.12, z1 - z0 + thick * 2), floorMat, { x: cx, y: y0 + 0.04, z: cz }); // no floorMat: the caller lays its own floor (around a shaft, say)
+    const floor = addSurf(x0 - thick, x1 + thick, z0 - thick, z1 + thick, y0 + 0.1);
     if (ceilMat) solid(G.box(x1 - x0 + thick * 2, thick, z1 - z0 + thick * 2), ceilMat, { x: cx, y: y0 + h + thick / 2, z: cz });
     const seg = (axis, a0, a1, c, y1a, y1b) => {
       if (a1 - a0 < 0.02 || y1b - y1a < 0.02) return;
@@ -152,6 +154,7 @@ export function createSecrets(ctx) {
       for (const o of ops) { seg(axis, a, o.a0, c, y0, y0 + h); seg(axis, o.a0, o.a1, c, y0 + (o.y1 ?? 2.4), y0 + h); a = o.a1; }
       seg(axis, a, a1, c, y0, y0 + h);
     }
+    return { floor };
   }
   /** A small thing you can look at or use: one mesh, no shadow, still under the reticle. */
   function pickable(geom, material, o = {}) { const m = scenery(geom, material, Object.assign({}, o, { cast: false })); occluders.push(m); return m; }
@@ -198,7 +201,12 @@ export function createSecrets(ctx) {
     solid(G.box(x1 - xf + 0.8, 1.3, w + 5.2), rock, { x: (xf + x1) / 2, y: h + 0.65, z: tz });
     // the ore chamber at the end, with a mouth as wide as the flare
     const CH = { x0: x1, x1: 225.5, z0: 147.5, z1: 156.5, h: 4.1 };
-    room(CH.x0, CH.x1, CH.z0, CH.z1, 0, CH.h, rock, rockDark, rock, [{ wall: 'w', a0: zl - 1.9, a1: zr + 1.9, y1: h }, { wall: 's', a0: 223.2, a1: 225.8, y1: 3.0 }], 0.6); // the south opening is the top of the decline to level 2
+    // the shaft collar to level 2 sits in the chamber's south-east corner, so the floor is laid in four slabs around the hole
+    const SH = { x0: 222.3, x1: 224.7, z0: 152.8, z1: 155.2 };
+    const chr = room(CH.x0, CH.x1, CH.z0, CH.z1, 0, CH.h, rock, null, rock, [{ wall: 'w', a0: zl - 1.9, a1: zr + 1.9, y1: h }], 0.6);
+    { const fx0 = CH.x0 - 0.6, fx1 = CH.x1 + 0.6, fz0 = CH.z0 - 0.6, fz1 = CH.z1 + 0.6, fl = (x0, x1, z0, z1) => solid(G.box(x1 - x0, 0.12, z1 - z0), rockDark, { x: (x0 + x1) / 2, y: 0.04, z: (z0 + z1) / 2 });
+      fl(fx0, fx1, fz0, SH.z0); fl(fx0, fx1, SH.z1, fz1); fl(fx0, SH.x0, SH.z0, SH.z1); fl(SH.x1, fx1, SH.z0, SH.z1);
+      chr.floor.y = (x, z) => (x > SH.x0 && x < SH.x1 && z > SH.z0 && z < SH.z1 ? -100 : 0.1); } // the hole is real: step off the collar and you drop to the shaft floor
     // timber sets every 3 m, caged lamps on every other cap
     for (let x = x0 + 1.2; x < xf; x += 3) {
       [zl + 0.25, zr - 0.25].forEach((z) => { solid(G.box(0.22, h - 0.1, 0.22), timber, { x, y: (h - 0.1) / 2 + 0.12, z }); addBox(x - 0.11, x + 0.11, 0, h, z - 0.11, z + 0.11); });
@@ -240,25 +248,40 @@ export function createSecrets(ctx) {
     node(199, 1.6, zr - 0.1, Math.PI, true, 4);
     node(206, 1.5, zl + 0.1, 0); node(211.5, 1.9, zr - 0.1, Math.PI);
     node(218, 1.4, CH.z0 + 0.25, 0); node(222.5, 2.2, CH.z0 + 0.25, 0); node(CH.x1 - 0.3, 1.7, 152.4, -Math.PI / 2); node(CH.x1 - 0.3, 2.5, 154.6, -Math.PI / 2); node(221, 1.3, CH.z1 - 0.25, Math.PI); node(217, 2.5, CH.z1 - 0.25, Math.PI);
-    // ---- level 2: a decline leaves the chamber's south wall and drops eight metres to a deep stope under the flat
+    // ---- level 2: a ladder shaft in the chamber's corner drops eight metres to a flat gallery, and the gallery runs south to a deep stope under the flat
     {
-      const DX0 = 223.2, DX1 = 225.8, DZ0 = CH.z1 + 0.6, LEN = 24, DROP = 8, DH = 3.0; // the decline: x range, start z (outer face of the chamber wall), run, drop, headroom
-      const DZ1 = DZ0 + LEN, th = Math.atan2(DROP, LEN), L = Math.hypot(LEN, DROP), fy = (z) => 0.12 - (THREE.MathUtils.clamp(z, DZ0, DZ1) - DZ0) * (DROP / LEN);
-      const ST2 = { x0: 214, x1: 234, z0: DZ1, z1: DZ1 + 13.5, y0: 0.12 - DROP - 0.1, h: 4.6 }; // the stope room
-      addUnderground(ST2.x0 - 1, ST2.x1 + 1, DZ0 - 0.2, ST2.z1 + 1);
-      // the decline: floor, walls and roof are long boxes tilted down the slope; the floor collider is a ramp surface
-      const mid = { x: (DX0 + DX1) / 2, y: (fy(DZ0) + fy(DZ1)) / 2, z: (DZ0 + DZ1) / 2 };
-      solid(G.box(DX1 - DX0 + 1.2, 0.3, L + 0.8), rockDark, { x: mid.x, y: mid.y - 0.15, z: mid.z, rx: -th });
-      [DX0 - 0.3, DX1 + 0.3].forEach((x) => solid(G.box(0.6, DH + 0.5, L + 0.8), rock, { x, y: mid.y + DH / 2 - 0.1, z: mid.z, rx: -th }));
-      solid(G.box(DX1 - DX0 + 1.4, 0.6, L + 1.0), rock, { x: mid.x, y: mid.y + DH + 0.3, z: mid.z, rx: -th });
-      { const sf = addSurf(DX0 - 0.3, DX1 + 0.3, DZ0 - 0.3, DZ1 + 0.3, 0); sf.y = (x, z) => fy(z); }
-      for (let k = 0; k < 8; k++) { const za = DZ0 + k * 3, zb = za + 3, lo = Math.min(fy(za), fy(zb)) - 1, hi = Math.max(fy(za), fy(zb)) + DH + 0.4; addBox(DX0 - 0.7, DX0, lo, hi, za, zb); addBox(DX1, DX1 + 0.7, lo, hi, za, zb); }
-      // timber sets down the slope, a lamp on every other cap, a handrail on the left
-      for (let k = 0; k < 8; k++) { const z = DZ0 + 1.5 + k * 3, y = fy(z); [DX0 + 0.2, DX1 - 0.2].forEach((x) => solid(G.box(0.2, DH - 0.2, 0.2), timber, { x, y: y + DH / 2 - 0.1, z })); solid(G.box(DX1 - DX0, 0.22, 0.24), timber, { x: mid.x, y: y + DH - 0.12, z }); if (k % 2 === 1) lampBox(mid.x, y + DH - 0.32, z, 1.3, 0xffd9a4); }
-      solid(G.cyl(0.03, L, 8), galv, { x: DX0 + 0.12, y: mid.y + 1.0, z: mid.z, rx: Math.PI / 2 - th });
-      light(mid.x, mid.y + 2.4, mid.z, 0xffd9a4, 8, 16);
+      const DROP = 8, GY = 0.12 - DROP - 0.1, GH = 2.8; // gallery floor height and headroom
+      const GX0 = 222.2, GX1 = 224.8, GZ0 = SH.z1, GZ1 = CH.z1 + 24.6; // the gallery: x range, from the shaft's south face to the stope's north wall
+      const ST2 = { x0: 214, x1: 234, z0: GZ1, z1: GZ1 + 13.5, y0: GY, h: 4.6 }; // the stope room
+      // the terrain is overhead only below these tops: the gallery and the stope sit under the flat, the shaft reaches up to the chamber floor
+      addUnderground(SH.x0 - 0.6, SH.x1 + 0.6, SH.z0 - 0.6, SH.z1 + 0.6, 0.6); addUnderground(GX0 - 0.7, GX1 + 0.7, GZ0 - 0.6, GZ1 + 0.1, GY + GH + 0.7); addUnderground(ST2.x0 - 1, ST2.x1 + 1, ST2.z0 - 0.7, ST2.z1 + 1, ST2.y0 + ST2.h + 0.7);
+      // the shaft: four rock walls from the gallery floor up to the chamber floor, timber lining, a railing round the collar, the ladder on the north face
+      const SW = 0.5;
+      solid(G.box(SH.x1 - SH.x0 + SW * 2, DROP + 0.3, SW), rock, { x: (SH.x0 + SH.x1) / 2, y: GY + DROP / 2 - 0.05, z: SH.z0 - SW / 2 }); // north
+      [SH.x0 - SW / 2, SH.x1 + SW / 2].forEach((x) => { solid(G.box(SW, DROP + 0.3, SH.z1 - SH.z0 + SW * 2), rock, { x, y: GY + DROP / 2 - 0.05, z: (SH.z0 + SH.z1) / 2 }); addBox(x - SW / 2, x + SW / 2, GY - 0.2, 0.0, SH.z0 - SW, SH.z1 + SW); });
+      addBox(SH.x0 - SW, SH.x1 + SW, GY - 0.2, 0.0, SH.z0 - SW, SH.z0); // the north wall collider; the south face opens into the gallery above GY and is walled above the gallery headroom
+      solid(G.box(SH.x1 - SH.x0 + SW * 2, DROP - GH + 0.2, SW), rock, { x: (SH.x0 + SH.x1) / 2, y: GY + GH + (DROP - GH) / 2 - 0.1, z: SH.z1 + SW / 2 }); addBox(SH.x0 - SW, SH.x1 + SW, GY + GH, 0.0, SH.z1, SH.z1 + SW);
+      [SH.x0 + 0.1, SH.x1 - 0.1].forEach((x) => [SH.z0 + 0.1, SH.z1 - 0.1].forEach((z) => solid(G.box(0.16, DROP, 0.16), timber, { x, y: GY + DROP / 2, z })));
+      for (let y = GY + 1.5; y < -0.4; y += 1.5) { solid(G.box(SH.x1 - SH.x0, 0.14, 0.14), timber, { x: (SH.x0 + SH.x1) / 2, y, z: SH.z1 - 0.1 }); [SH.x0 + 0.1, SH.x1 - 0.1].forEach((x) => solid(G.box(0.14, 0.14, SH.z1 - SH.z0), timber, { x, y, z: (SH.z0 + SH.z1) / 2 })); }
+      // the railing: posts and two rails on the south, east and west sides; the north side is the ladder
+      const rail = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0); [0.5, 1.0].forEach((y) => solid(G.box(L, 0.07, 0.07), timber, { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2, ry })); addBox(Math.min(x0, x1) - 0.06, Math.max(x0, x1) + 0.06, 0, 1.05, Math.min(z0, z1) - 0.06, Math.max(z0, z1) + 0.06, { climb: true }); };
+      rail(SH.x0 - 0.15, SH.z1 + 0.15, SH.x1 + 0.15, SH.z1 + 0.15); rail(SH.x0 - 0.15, SH.z0 - 0.15, SH.x0 - 0.15, SH.z1 + 0.15); rail(SH.x1 + 0.15, SH.z0 - 0.15, SH.x1 + 0.15, SH.z1 + 0.15);
+      [[SH.x0 - 0.15, SH.z0 - 0.15], [SH.x1 + 0.15, SH.z0 - 0.15], [SH.x0 - 0.15, SH.z1 + 0.15], [SH.x1 + 0.15, SH.z1 + 0.15]].forEach(([x, z]) => solid(G.box(0.1, 1.1, 0.1), timber, { x, y: 0.55, z }));
+      // the ladder: rails and rungs on the shaft's north face, the climber inside the shaft, the top step lands on the chamber floor north of the collar
+      { const lx = (SH.x0 + SH.x1) / 2, lz = SH.z0 + 0.12; [-0.25, 0.25].forEach((dx) => solid(G.box(0.05, DROP + 0.9, 0.05), galv, { x: lx + dx, y: GY + (DROP + 0.9) / 2 - 0.1, z: lz }));
+        for (let y = GY + 0.3; y < 0.9; y += 0.3) solid(G.cyl(0.018, 0.5, 6), galv, { x: lx, y, z: lz, rz: Math.PI / 2 });
+        addLadder(lx, lz, GY, 0.1, 0, 1, 'Shaft ladder · Level 2'); }
+      solid(G.box(0.28, 0.1, 0.18), lit, { x: SH.x0 + 0.3, y: -0.6, z: SH.z1 - 0.3 }); solid(G.box(0.28, 0.1, 0.18), lit, { x: SH.x1 - 0.3, y: GY + GH - 0.25, z: SH.z1 - 0.3 }); light((SH.x0 + SH.x1) / 2, -3.5, (SH.z0 + SH.z1) / 2, 0xffd9a4, 6, 10); // no halos in the shaft: you climb right past them
+      addSurf(SH.x0 - 0.2, SH.x1 + 0.2, SH.z0 - 0.2, SH.z1 + 0.2, GY + 0.1); solid(G.box(SH.x1 - SH.x0 + 1, 0.12, SH.z1 - SH.z0 + 1), rockDark, { x: (SH.x0 + SH.x1) / 2, y: GY + 0.04, z: (SH.z0 + SH.z1) / 2 });
+      // the gallery: a flat timbered drift from the shaft to the stope
+      solid(G.box(GX1 - GX0 + 1.2, 0.12, GZ1 - GZ0 + 0.6), rockDark, { x: (GX0 + GX1) / 2, y: GY + 0.04, z: (GZ0 + GZ1) / 2 }); addSurf(GX0 - 0.3, GX1 + 0.3, GZ0 - 0.3, GZ1 + 0.3, GY + 0.1);
+      [GX0 - 0.3, GX1 + 0.3].forEach((x) => { solid(G.box(0.6, GH + 0.6, GZ1 - GZ0 + 0.6), rock, { x, y: GY + GH / 2 + 0.1, z: (GZ0 + GZ1) / 2 }); addBox(x - 0.3, x + 0.3, GY - 0.2, GY + GH + 0.6, GZ0 - 0.3, GZ1 + 0.3); });
+      solid(G.box(GX1 - GX0 + 1.4, 0.6, GZ1 - GZ0 + 0.6), rock, { x: (GX0 + GX1) / 2, y: GY + GH + 0.3, z: (GZ0 + GZ1) / 2 });
+      for (let z = GZ0 + 1.5; z < GZ1 - 0.5; z += 3) { [GX0 + 0.2, GX1 - 0.2].forEach((x) => solid(G.box(0.2, GH - 0.1, 0.2), timber, { x, y: GY + GH / 2, z })); solid(G.box(GX1 - GX0, 0.22, 0.24), timber, { x: (GX0 + GX1) / 2, y: GY + GH - 0.12, z }); if (Math.round((z - GZ0 - 1.5) / 3) % 2 === 1) lampBox((GX0 + GX1) / 2, GY + GH - 0.32, z, 1.3, 0xffd9a4); }
+      solid(G.cyl(0.03, GZ1 - GZ0, 8), galv, { x: GX0 + 0.12, y: GY + 1.0, z: (GZ0 + GZ1) / 2, rx: Math.PI / 2 });
+      light((GX0 + GX1) / 2, GY + 2.3, (GZ0 + GZ1) / 2, 0xffd9a4, 8, 16);
       // the deep stope: a wide low room, ore on every wall, timber cribs, a vent fan, an old cart, a puddle
-      room(ST2.x0, ST2.x1, ST2.z0, ST2.z1, ST2.y0, ST2.h, rock, rockDark, rock, [{ wall: 'n', a0: DX0, a1: DX1, y1: DH }], 0.6);
+      room(ST2.x0, ST2.x1, ST2.z0, ST2.z1, ST2.y0, ST2.h, rock, rockDark, rock, [{ wall: 'n', a0: GX0, a1: GX1, y1: GH }], 0.6);
       const sy = ST2.y0 + 0.1;
       [[216, 0.3, 0], [219.5, 0.3, 0], [229, 0.3, 0], [232.2, 0.3, 0]].forEach(([x, dz, ry], i) => node(x, sy + 1.4 + (i % 2) * 0.9, ST2.z0 + dz, ry));
       [[217, 0.3], [222, 0.3], [227, 0.3], [231.5, 0.3]].forEach(([x, dz], i) => node(x, sy + 1.3 + ((i + 1) % 2) * 1.0, ST2.z1 - dz, Math.PI));
@@ -268,16 +291,14 @@ export function createSecrets(ctx) {
       light(224, ST2.y0 + 3.4, ST2.z0 + 7, 0xcfff6a, 14, 22);
       // two timber cribs hold the back up
       [[220.5, ST2.z0 + 7], [227.5, ST2.z0 + 7]].forEach(([x, z]) => { for (let j = 0; j < 9; j++) { const odd = j % 2; solid(G.box(odd ? 0.3 : 1.6, 0.5, odd ? 1.6 : 0.3), timber, { x: x + (odd ? -0.65 : 0), y: sy + 0.25 + j * 0.5, z: z + (odd ? 0 : -0.65) }); solid(G.box(odd ? 0.3 : 1.6, 0.5, odd ? 1.6 : 0.3), timber, { x: x + (odd ? 0.65 : 0), y: sy + 0.25 + j * 0.5, z: z + (odd ? 0 : 0.65) }); } addBox(x - 0.8, x + 0.8, sy, sy + 4.5, z - 0.8, z + 0.8); });
-      // ventilation: a duct along the roof from the decline, a fan box at the end
+      // ventilation: a duct along the roof, a fan box at the end
       solid(G.cyl(0.28, ST2.z1 - ST2.z0 - 1, 10), galv, { x: ST2.x1 - 1.2, y: ST2.y0 + ST2.h - 0.5, z: (ST2.z0 + ST2.z1) / 2, rx: Math.PI / 2 });
       solid(G.box(1.0, 1.0, 0.6), dark, { x: ST2.x1 - 1.2, y: ST2.y0 + ST2.h - 0.9, z: ST2.z1 - 0.8 }); solid(G.cyl(0.36, 0.05, 16), steelGrey, { x: ST2.x1 - 1.2, y: ST2.y0 + ST2.h - 0.9, z: ST2.z1 - 1.12, rx: Math.PI / 2 });
       cart(224.5, ST2.z0 + 2.2, 0, true, sy);
       solid(G.box(4.5, 0.02, 3.0), new THREE.MeshPhysicalMaterial({ color: 0x0c1014, metalness: 0.6, roughness: 0.05 }), { x: 228.5, y: sy + 0.02, z: ST2.z1 - 3.2 });
-      // the ground is cut away over the decline (app.js TERRAIN_HOLES); these slabs fill the cut cells beside the tunnel and cap it once it is under the surface
-      { const turf = mat(withSet(TX.grass, 3, 9, { color: 0x6f7d3e, metalness: 0, normalScale: 0.35 })); solid(G.box(2.4, 0.5, 28), turf, { x: 221.1, y: -0.25, z: 170 }); solid(G.box(2.4, 0.5, 28), turf, { x: 227.9, y: -0.25, z: 170 }); solid(G.box(4.6, 0.4, 15.6), turf, { x: 224.5, y: -0.21, z: 176.2 }); solid(G.box(8, 0.5, 2), turf, { x: 224, y: -0.25, z: 183 }); }
-      // the sign at the top of the decline
-      plaque(DX1 + 1.4, 1.75, CH.z1 - 0.32, Math.PI, 'Decline · Level 2', ['Eight metres down. Grade one in three.', 'The deep stope holds the rich faces.', 'Hard hats. Mind the handrail.', 'Ventilation runs when the lamps are lit.'], 1.1);
-      HARD.push([ST2.x0, ST2.x1, DZ0, ST2.z1]);
+      // the sign by the collar
+      plaque(CH.x1 - 0.32, 1.75, SH.z0 - 1.6, -Math.PI / 2, 'Shaft · Level 2', ['Eight metres down the ladder.', 'The gallery runs south to the deep stope.', 'Hard hats. Three points of contact.', 'Ventilation runs when the lamps are lit.'], 1.1);
+      HARD.push([ST2.x0, ST2.x1, SH.z0, ST2.z1]);
       S.deep = { x0: ST2.x0, x1: ST2.x1, z0: ST2.z0, z1: ST2.z1, y: ST2.y0 };
     }
     // portal frame, claim sign, tool shed with the pickaxe, spoil heap, barrel, ore bin

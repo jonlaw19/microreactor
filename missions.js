@@ -57,7 +57,7 @@ export function createMissions(ctx) {
     ] },
     { id: 'deep', name: 'Into the deep', reward: 500000, blurb: 'The claim goes further down than it looks.', steps: [
       { obj: 'cartride', name: 'Ride the ore cart into the mine', at: [189, 1, 152] },
-      { obj: 'deep', name: 'Reach the deep stope', at: [224, -6.5, 188], hint: 'The decline starts at the back of the chamber.' },
+      { obj: 'deep', name: 'Reach the deep stope', at: [224, -6.5, 188], hint: 'The ladder shaft is in the corner of the ore chamber.' },
       { visit: 'summit', name: 'Climb to the claim summit', at: [214, 9.5, 152] },
     ] },
     { id: 'secrets', name: 'Cold War secrets', reward: 600000, blurb: 'An old pool reactor in a hill, and a vault behind it.', steps: [

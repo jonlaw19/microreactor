@@ -24,6 +24,7 @@ export const CARS = {
 };
 export const ESTATE = { x0: 216, x1: 262, z0: -84, z1: -40, name: 'The Ridge', price: 40000000 };
 export const RIGHTS_PRICE = 100000000;
+export const SUNBED_RY = 2.12; // the sunbeds point their feet at the low sun (SUN_LOW is east-north-east), so lying down you look straight at it
 
 export function createStore(ctx) {
   const { scene, M, G, mat, scenery, addBox, addSurf, addRamp, makeDoor, doorLeaf, terrainY, litMat, TX, withSet, occluders, INDOORS, HARD, rigMats, helpers, quests, rig, makeCar, mapLabels } = ctx;
@@ -176,8 +177,15 @@ export function createStore(ctx) {
     addSurf(W1.x0 - 1.8, W1.x1 + 1.8, W1.z0 - 1.8, W1.z1 + 1.8, Y + W1.h + 0.62);
     { const ty = Y + W1.h + 0.5, gx0 = W1.x0 - 1.8, gx1 = W1.x1 + 1.8, gz0 = W1.z0 - 1.8, gz1 = W1.z1 + 1.8, lx0 = W1.x0 + 8.2, lx1 = W1.x0 + 10.2; // glass parapet, open at the stair landing
       [[gx0, lx0, gz0, gz0], [lx1, gx1, gz0, gz0], [gx0, gx1, gz1, gz1], [gx0, gx0, gz0, gz1], [gx1, gx1, gz0, gz1]].forEach(([ax, bx, az, bz]) => { const w = Math.max(0.06, bx - ax), d = Math.max(0.06, bz - az); solid(G.box(w, 1.15, d), glass, { x: (ax + bx) / 2, y: ty + 0.6, z: (az + bz) / 2 }); addBox(Math.min(ax, bx) - 0.08, Math.max(ax, bx) + 0.08, ty, ty + 1.2, Math.min(az, bz) - 0.08, Math.max(az, bz) + 0.08); }); }
-    // terrace furniture: four loungers, a hot tub, a fire bowl
-    [241, 244.5, 248, 251.5].forEach((x) => { solid(G.box(0.7, 0.25, 2.0), linen, { x, y: Y + W1.h + 0.75, z: -74 }); solid(G.box(0.7, 0.7, 0.3), linen, { x, y: Y + W1.h + 0.98, z: -74.85, rx: -0.5 }); addBox(x - 0.4, x + 0.4, Y + W1.h + 0.62, Y + W1.h + 1.1, -75.1, -72.9); });
+    // terrace furniture: four sunbeds turned to face the low sun, a hot tub, a fire bowl. E on a sunbed lies you down to watch the sunset.
+    { const T = Y + W1.h + 0.62, ry = SUNBED_RY;
+      [-1.5, -0.5, 0.5, 1.5].map((k) => [243 + Math.cos(ry) * 2.4 * k, -73 - Math.sin(ry) * 2.4 * k]).forEach(([x, z]) => { // a row side by side across the view, so no bed blocks another's sunset
+        const g = new THREE.Group(); g.position.set(x, T, z); g.rotation.y = ry; g.updateMatrixWorld(true);
+        solid(G.box(0.8, 0.22, 2.0), linen, { parent: g, y: 0.14 }); solid(G.box(0.8, 0.75, 0.3), linen, { parent: g, y: 0.42, z: -0.9, rx: -0.55 }); solid(G.box(0.7, 0.08, 1.6), walnut, { parent: g, y: 0.02 });
+        [[-0.3, -0.7], [0.3, -0.7], [-0.3, 0.8], [0.3, 0.8]].forEach(([dx, dz]) => solid(G.cyl(0.03, 0.26, 8), dark, { parent: g, x: dx, y: 0.0, z: dz }));
+        addBox(x - 1.15, x + 1.15, T, T + 0.5, z - 1.15, z + 1.15);
+        hitbox(x, T + 0.45, z, 2.3, 0.9, 2.3, { use: 'lounge', name: 'Sunbed', lx: x, ly: T, lz: z, ry });
+      }); }
     solid(G.cyl(1.6, 0.9, 28), charcoal, { x: 255, y: Y + W1.h + 1.07, z: -66 }); solid(G.cyl(1.4, 0.04, 28), water, { x: 255, y: Y + W1.h + 1.5, z: -66 }); addBox(253.3, 256.7, Y + W1.h + 0.62, Y + W1.h + 1.6, -67.7, -64.3);
     solid(G.cyl(0.7, 0.4, 20), charcoal, { x: 240, y: Y + W1.h + 0.82, z: -66 }); solid(G.sphere(0.3, 10), litMat(0xff7a1a, 1.8), { x: 240, y: Y + W1.h + 1.05, z: -66 }); addBox(239.2, 240.8, Y + W1.h + 0.62, Y + W1.h + 1.1, -66.8, -65.2);
     // the terrace stair: steel, along the north face of the pavilion, east end up, a landing that bridges to the terrace
@@ -304,11 +312,15 @@ export function createStore(ctx) {
   ];
   function label(t) {
     if (t.use === 'shop') return ['Critical Mass · sales desk', 'Shop'];
+    if (t.use === 'lounge') return ['Sunbed', 'Lie down'];
     if (t.use === 'shopitem') { const id = t.object?.userData?.shopId; const price = OUTFITS[id]?.price ?? CARS[id]?.price ?? (id === 'house' ? ESTATE.price : RIGHTS_PRICE); const owned = S.owned.has(id) || (OUTFITS[id] && !OUTFITS[id].price); return [t.object?.userData?.name || id, owned ? (OUTFITS[id] ? (S.outfit === id ? 'Wearing' : 'Wear') : 'Yours') : money(price)]; }
     return null;
   }
   function interact(t) {
     if (t.use === 'shop') { openShop(); H.audio?.click(); return true; }
+    if (t.use === 'lounge') { const u = t.object.userData, ry = u.ry; // lie with your head at the backrest, looking down the bed toward the sun
+      H.walk.rest({ x: u.lx - Math.sin(ry) * 0.45, y: u.ly + 0.36, z: u.lz - Math.cos(ry) * 0.45, yaw: ry + Math.PI, pitch: 0.2, eye: 0.42, exit: { x: u.lx + Math.sin(ry) * 1.7, y: u.ly, z: u.lz + Math.cos(ry) * 1.7 } }); // you get up at the foot of the bed, clear of the next one
+      H.toast?.('<b>Sunbed</b> · lying back. The sun is going down. Look around with the mouse. E to get up.', true); H.analytics?.event('sunbed'); return true; }
     if (t.use === 'shopitem') { openShop(t.object?.userData?.shopId); H.audio?.click(); return true; }
     return false;
   }
