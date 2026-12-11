@@ -89,7 +89,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     keys: new Set(), look: { dx: 0, dy: 0 }, joy: { x: 0, y: 0 }, run: false, moving: 0, phase: 0, bob: 0, camDist: 3.4, swim: false,
     inside: false, prefFirst: { in: true, out: false }, // indoors defaults to your own eyes, outdoors to the figure
     lookT: 0, vehicle: null, inventory: new Set(),
-    saved: null, reticle: null, lastPick: 0, jumpReq: false, headYaw: 0, frozen: false, lastStepSign: 1, ladder: null, ladderT: 0, mantle: null, carried: false, rest: null,
+    saved: null, reticle: null, lastPick: 0, jumpReq: false, headYaw: 0, frozen: false, lastStepSign: 1, ladder: null, ladderT: 0, mantle: null, carried: false, rest: null, moveYaw: 0,
     chute: null, autoPlane: null, // parachute descent, and the aircraft flying on by itself after you bail out
   };
   const ray = new THREE.Raycaster();
@@ -203,7 +203,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     if (!rig) return;
     rig.root.position.copy(S.pos);
     // face the movement direction, else the camera yaw
-    const targetYaw = S.moving > 0.05 ? S.moveYaw : S.yaw + Math.PI;
+    const targetYaw = S.moving > 0.05 && Number.isFinite(S.moveYaw) ? S.moveYaw : S.yaw + Math.PI; // moveYaw is unset until the first step on foot; a NaN here would stick and hide the figure
     let d = targetYaw - rig.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     rig.root.rotation.y += d * Math.min(1, dt * 10);
     S.phase += dt * (S.swim ? 3.2 + 3.5 * S.moving : (S.run ? 10.5 : 7.2) * S.moving);
@@ -300,7 +300,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
       let d = 1; for (let i = 0; i < 10; i++) { _c.lerpVectors(new THREE.Vector3(v.x, v.y + 1.6, v.z), _t, d); if (!pointBlocked(_c, 0.3)) break; d *= 0.8; }
       camera.position.lerp(_c, Math.min(1, dt * 5)); camera.lookAt(v.x + fx * 2, v.y + 1.2, v.z + fz * 2); camera.updateMatrixWorld(); }
     updateDoors(dt);
-    for (const dd of WORLD.doors) if (dd.auto) dd.target = S.pos.distanceTo(dd.center) < 4 ? 1 : 0;
+    for (const dd of WORLD.doors) { if (dd.auto) dd.target = S.pos.distanceTo(dd.center) < 4 ? 1 : 0; else if (dd.autoFor && S.inventory.has(dd.autoFor)) dd.target = S.pos.distanceTo(dd.center) < 16 ? 1 : 0; } // a keyed gate slides open for the key holder's car
     hud?.setSpeed?.(v.speed); onVehicle?.(v, 'drive', dt);
   }
 
@@ -585,7 +585,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
       animateRig(dt);
       updateDoors(dt);
       // auto doors slide open when the player is near
-      for (const d of WORLD.doors) if (d.auto) d.target = S.pos.distanceTo(d.center) < 2.6 ? 1 : d.target === 1 && S.pos.distanceTo(d.center) < 3.4 ? 1 : 0;
+      for (const d of WORLD.doors) { if (d.auto) d.target = S.pos.distanceTo(d.center) < 2.6 ? 1 : d.target === 1 && S.pos.distanceTo(d.center) < 3.4 ? 1 : 0; else if (d.autoFor && S.inventory.has(d.autoFor) && d.target === 1 && !d.tOpen && S.pos.distanceTo(d.center) > 6) d.target = 0; } // a gate that opened for the car shuts once you walk off
       // reticle
       const now = performance.now();
       if (now - S.lastPick > 90) { S.lastPick = now; S.reticle = pick(); hud?.setTarget?.(S.reticle); }

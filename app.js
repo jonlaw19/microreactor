@@ -570,7 +570,7 @@ const VMARKS = []; const vmarkTex = {};
 function vmarkTexture(text) { if (vmarkTex[text]) return vmarkTex[text]; const c = document.createElement('canvas'); c.width = 512; c.height = 192; const g = c.getContext('2d'); g.fillStyle = 'rgba(13,10,5,0.78)'; g.beginPath(); g.roundRect(40, 20, 432, 96, 48); g.fill(); g.strokeStyle = 'rgba(255,208,64,0.9)'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#ffd040'; g.font = '800 56px Inter, Aspekta, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 70); g.beginPath(); g.moveTo(232, 128); g.lineTo(280, 128); g.lineTo(256, 168); g.closePath(); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; vmarkTex[text] = t; return t; }
 function markVehicle(v, verb, height = 2.6) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false })); m.scale.set(2.4, 0.9, 1); m.renderOrder = 6; m.visible = false; m.frustumCulled = false; scene.add(m); VMARKS.push({ v, m, verb, height, phase: Math.random() * 6 }); return m; } // the texture is drawn on first use, once the input mode is known
 function updateVehicleMarkers(t) {
-  const on = walk.active && !walk.state.vehicle && !walk.state.chute; const p = walk.state.pos;
+  const on = walk.active && !walk.state.vehicle && !walk.state.chute && !walk.state.inside && !walk.state.rest; const p = walk.state.pos; // no tags through walls: none while indoors or lying down
   for (const k of VMARKS) { const v = k.v; if (!on || v.airborne || v.autopilot) { k.m.visible = false; continue; } const d = Math.hypot(v.x - p.x, v.z - p.z); const a = THREE.MathUtils.clamp((30 - d) / 10, 0, 1); if (a <= 0.01) { k.m.visible = false; continue; } if (!k.m.material.map) { k.m.material.map = vmarkTexture(k.verb + (isTouch ? ' · TAP' : ' · E')); k.m.material.needsUpdate = true; } k.m.visible = true; k.m.material.opacity = a * 0.95; k.m.position.set(v.x, (v.y || 0) + k.height + Math.sin(t * 2 + k.phase) * 0.12, v.z); }
 }
 /** A car you can drive, nose along +x. kind: sport, coupe or super. Returns the vehicle record the walker drives; drivable:false makes a showroom piece. */
@@ -1986,7 +1986,7 @@ const outskirts = { cars: null, rotors: null, beacons: null };
     const d = dashGeo(hwPts(x), 12, 3, 0.16, 0); if (d) far(new THREE.Mesh(d, paint));
   });
   // trees: a double row along the access road, small ones in the highway median between the lights, and an avenue up the drive to the estate
-  for (let x = 78; x <= 140; x += 12) { TREE_SPOTS[x % 24 ? 'oak' : 'mesquite'].push([x + (rnd() - 0.5) * 2, 9.6 + (rnd() - 0.5)]); TREE_SPOTS[x % 24 ? 'mesquite' : 'oak'].push([x + 6 + (rnd() - 0.5) * 2, 24.5 + (rnd() - 0.5)]); }
+  for (let x = 78; x <= 140; x += 12) { TREE_SPOTS[x % 24 ? 'oak' : 'mesquite'].push([x + (rnd() - 0.5) * 2, 9.6 + (rnd() - 0.5)]); if (x + 6 <= 137) TREE_SPOTS[x % 24 ? 'mesquite' : 'oak'].push([x + 6 + (rnd() - 0.5) * 2, 24.5 + (rnd() - 0.5)]); } // the row stops short of the highway shoulder
   for (let z = -300; z <= 300; z += 15) { const m = ((z + 320) % 45 + 45) % 45; if (m < 7 || m > 38 || (z > 0 && z < 56) || (z > -150 && z < -100)) continue; TREE_SPOTS[z % 30 ? 'juniper' : 'mesquite'].push([HX + (rnd() - 0.5) * 0.6, z + (rnd() - 0.5) * 3]); }
   { const ax = 190, az = -94, bx = 215.5, bz = -62, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux; for (let d = 4; d < L - 2; d += 7) { TREE_SPOTS[d % 14 ? 'oak' : 'mesquite'].push([ax + ux * d + nx * 5, az + uz * d + nz * 5]); TREE_SPOTS[d % 14 ? 'oak' : 'mesquite'].push([ax + ux * d - nx * 5, az + uz * d - nz * 5]); } }
   // highway lights on the median, every 45 m
@@ -2063,7 +2063,9 @@ const outskirts = { cars: null, rotors: null, beacons: null };
       far(new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.9, w * 0.85 + 0.8).translate(x, y + 0.45, z), M.concrete(0x8a857c, 4, 1)));
       addBox(x - w / 2, x + w / 2, 0, h, z - w * 0.42, z + w * 0.42);
     });
-    for (let i = 0; i < 14; i++) TREE_SPOTS[i % 3 ? 'oak' : 'mesquite'].push([IX0 - 12 + (rnd() - 0.5) * 4, IZ0 - 6 + i * 8.5]);
+    // a tree line west of the park, kept off the mine track (secrets.js lays the track through [163,40] [167,82] [178,122])
+    const TRACK = [[163, 40], [167, 82], [178, 122], [190, 149]]; const segD = (px, pz, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
+    for (let i = 0; i < 14; i++) { const x = IX0 - 12 + (rnd() - 0.5) * 4, z = IZ0 - 6 + i * 8.5; if (TRACK.slice(1).some((b, k) => segD(x, z, TRACK[k], b) < 4.8)) continue; TREE_SPOTS[i % 3 ? 'oak' : 'mesquite'].push([x, z]); }
   }
 
   // ---- town to the north-east: a skyline of lit boxes at the foot of the hills, a water tower, two masts
@@ -2126,7 +2128,7 @@ const outskirts = { cars: null, rotors: null, beacons: null };
 (function buildTrees() {
   // woodland beyond the fence for depth
   const ring = (n, fn) => { for (let i = 0; i < n; i++) fn(); };
-  const farOk = (x, z) => !(x > -26 && x < 76 && z > -80 && z < 32) && !(x > -68 && x < 148 && z > 34 && z < 82) && Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) > 1.3 && Math.abs(terrainY(x, z)) < 3.5; // keep the airfield clear
+  const farOk = (x, z) => !(x > -26 && x < 76 && z > -80 && z < 32) && !(x > -68 && x < 148 && z > 34 && z < 82) && Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) > 1.3 && Math.abs(terrainY(x, z)) < 3.5 && !NO_GRASS.some(([x0, x1, z0, z1]) => x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3); // keep the airfield, the roads and the paved lots clear
   ring(70, () => { const x = -115 + rnd() * 270, z = -135 + rnd() * 195; if (farOk(x, z)) TREE_SPOTS[rnd() < 0.55 ? 'juniper' : rnd() < 0.6 ? 'oak' : 'mesquite'].push([x, z]); });
   const SPECIES = {
     oak: { tex: TX.leafBroad, color: 0x3f6a2a, under: 0x6a8a3c, cards: 78, size: 1.55, shape: 'round', rx: 3.2, ry: 2.3, lift: 2.6, trunk: { h: 2.9, r: 0.34, taper: 0.7, branches: 5, blen: 2.0 } },
@@ -3602,7 +3604,13 @@ function updateSpeech(now) {
 // headlamp
 let lampOn = true;
 // where you were: leaving walk mode (or the page) remembers the spot, and the next plain Walk drops you back there
-function walkPosSave() { if (!walk.active) return; store.saveCars(); const S = walk.state; if (S.chute || (S.vehicle && S.vehicle.type === 'plane' && S.vehicle.airborne)) return; saveSetting('walkPos', { x: +S.pos.x.toFixed(2), y: +S.pos.y.toFixed(2), z: +S.pos.z.toFixed(2), yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3) }); }
+function walkPosSave() {
+  if (!walk.active) return; store.saveCars(); const S = walk.state; if (S.chute || (S.vehicle && S.vehicle.type === 'plane' && S.vehicle.airborne)) return;
+  let p = S.pos;
+  if (S.rest) p = { x: S.rest.exit.x, y: S.rest.exit.y ?? S.rest.y, z: S.rest.exit.z }; // beside the bed, not on it
+  else if (S.ladder) { const L = S.ladder, top = S.pos.y > (L.y0 + L.y1) / 2; p = top ? { x: L.x - L.nx * 1.0, y: L.y1 + 0.02, z: L.z - L.nz * 1.0 } : { x: L.x + L.nx * 0.9, y: L.y0, z: L.z + L.nz * 0.9 }; } // a landing, not mid-rung
+  saveSetting('walkPos', { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3) });
+}
 function enterWalk(spawn) {
   deselect(); const w = SETTINGS.walkPos;
   let at = spawn || (w && Number.isFinite(w.x) && Number.isFinite(w.z) ? { x: w.x, y: w.y || 0, z: w.z, yaw: w.yaw, pitch: w.pitch } : WALK_SPAWN);

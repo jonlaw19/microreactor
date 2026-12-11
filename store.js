@@ -137,7 +137,7 @@ export function createStore(ctx) {
     [GATE.z0 - 0.5, GATE.z1 + 0.5].forEach((z) => { solid(G.box(0.7, 3.2, 0.7), concrete, { x: E.x0 - 0.2, y: y0 + 1.6, z }); addBox(E.x0 - 0.55, E.x0 + 0.15, y0, y0 + 3.2, z - 0.35, z + 0.35); lampBox(E.x0 - 0.75, y0 + 3.0, z, 1.4, 0xfff1dc); });
     // the gate: two sliding leaves of dark steel slats, locked to the deed
     const leaf = (hinge, sign) => makeDoor(scene, { kind: 'slide', hinge: [E.x0 - 0.2, y0, hinge], axis: 'z', sign, width: (GATE.z1 - GATE.z0) / 2, height: 2.5, thick: 0.08, mesh: doorLeaf((GATE.z1 - GATE.z0) / 2, 2.5, M.steelPaint(0x1c1e22), { window: false, bar: false, slats: 9 }), label: 'The Ridge · gate' });
-    const g1 = leaf((GATE.z0 + GATE.z1) / 2, -1), g2 = leaf((GATE.z0 + GATE.z1) / 2, 1); g1.lock = g2.lock = 'deed'; S.gates = [g1, g2];
+    const g1 = leaf((GATE.z0 + GATE.z1) / 2, -1), g2 = leaf((GATE.z0 + GATE.z1) / 2, 1); g1.lock = g2.lock = 'deed'; g1.autoFor = g2.autoFor = 'deed'; S.gates = [g1, g2];
     // the name on the wall, lit
     const nameFace = canvasFace(1024, 256, (g) => { g.fillStyle = '#2b2a28'; g.fillRect(0, 0, 1024, 256); g.fillStyle = '#fffcf4'; g.font = '600 110px Inter, Aspekta, system-ui, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText('THE RIDGE', 512, 128); }, { emissive: 0.5 });
     scenery(new THREE.PlaneGeometry(4.0, 1.0), nameFace, { x: E.x0 - 0.42, y: y0 + 1.6, z: GATE.z1 + 4.2, ry: -Math.PI / 2, cast: false });
@@ -150,8 +150,9 @@ export function createStore(ctx) {
     for (let x = E.x0 + 2; x < E.x1 - 1; x += 2.2) { solid(G.box(1.6, 1.4, 1.2), plantMat, { x, y: y0 + 0.7, z: E.z0 + 1.2 }); solid(G.box(1.6, 1.4, 1.2), plantMat, { x, y: y0 + 0.7, z: E.z1 - 1.2 }); }
     addBox(E.x0, E.x1, y0, y0 + 1.4, E.z0, E.z0 + 1.8); addBox(E.x0, E.x1, y0, y0 + 1.4, E.z1 - 1.8, E.z1);
     // carport by the court: a thin roof on six columns
-    [[219, -60], [219, -52], [219, -44.5], [229, -60], [229, -52], [229, -44.5]].forEach(([x, z]) => { solid(G.box(0.3, 3.0, 0.3), dark, { x, y: y0 + 1.5, z }); addBox(x - 0.15, x + 0.15, y0, y0 + 3, z - 0.15, z + 0.15); });
-    solid(G.box(11, 0.25, 17), white, { x: 224, y: y0 + 3.1, z: -52.2 }); solid(G.box(10.6, 0.06, 16.6), concreteDark, { x: 224, y: y0 + 3.25, z: -52.2 });
+    // (the first columns stand north of the drive's edge at z -58, so a car coming through the gate cannot clip one)
+    [[219, -57.5], [219, -50.5], [219, -43.5], [229, -57.5], [229, -50.5], [229, -43.5]].forEach(([x, z]) => { solid(G.box(0.3, 3.0, 0.3), dark, { x, y: y0 + 1.5, z }); addBox(x - 0.15, x + 0.15, y0, y0 + 3, z - 0.15, z + 0.15); });
+    solid(G.box(11, 0.25, 17), white, { x: 224, y: y0 + 3.1, z: -50.5 }); solid(G.box(10.6, 0.06, 16.6), concreteDark, { x: 224, y: y0 + 3.25, z: -50.5 });
     // the podium: a concrete plinth with a grand stair on the west face, planted edges
     solid(G.box(P.x1 - P.x0, P.h, P.z1 - P.z0), concrete, { x: (P.x0 + P.x1) / 2, y: y0 + P.h / 2, z: (P.z0 + P.z1) / 2 });
     addBox(P.x0, P.x1, y0, Y, P.z0, P.z1);
@@ -258,7 +259,7 @@ export function createStore(ctx) {
   function onVehicleExit(v) { if (!v?.storeId) return; S.carPos[v.storeId] = { x: v.x, z: v.z, yaw: v.yaw }; H.save?.('cars', S.carPos); }
   /** Writes every owned car's position, so a car you were still driving when the page closed is where you left it. */
   function saveCars() { let any = false; for (const [id, v] of Object.entries(S.cars)) { const p = S.carPos[id]; if (!p || Math.abs(p.x - v.x) > 0.05 || Math.abs(p.z - v.z) > 0.05) { S.carPos[id] = { x: v.x, z: v.z, yaw: v.yaw }; any = true; } } if (any) H.save?.('cars', S.carPos); }
-  function callCars() { const here = S.owned.has('house') ? [{ x: 221, z: -58, yaw: 0 }, { x: 224, z: -51, yaw: 0 }, { x: 227, z: -44.5, yaw: 0 }] : null; Object.keys(S.cars).forEach((id, i) => { const p = here ? here[i % 3] : lotSlot(id); moveCar(S.cars[id], p); S.carPos[id] = p; }); H.save?.('cars', S.carPos); }
+  function callCars() { const here = S.owned.has('house') ? [{ x: 221, z: -55.5, yaw: 0 }, { x: 224, z: -49, yaw: 0 }, { x: 227, z: -43, yaw: 0 }] : null; Object.keys(S.cars).forEach((id, i) => { const p = here ? here[i % 3] : lotSlot(id); moveCar(S.cars[id], p); S.carPos[id] = p; }); H.save?.('cars', S.carPos); }
 
   // ---------------------------------------------------------------- buying
   function ownsAnyOutfit() { return [...S.owned].some((k) => OUTFITS[k]); }

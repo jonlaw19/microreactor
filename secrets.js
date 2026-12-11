@@ -183,7 +183,7 @@ export function createSecrets(ctx) {
   if (!SKIP.has('mine')) (function buildMine() {
     const { cx, cz, R, H: Hm, tz, x0, x1, w, h } = MINE;
     // the track from the highway shoulder
-    track([[163, 40], [172, 82], [178, 122], [190, 149], [196, 152]], 4.2, dirt);
+    track([[163, 40], [167, 82], [178, 122], [190, 149], [196, 152]], 4.2, dirt); // bends at 167, clear of the warehouse wall at x 173
     track([[196, 152], [185.5, 151.5]], 3.4, dirt);
     mound(cx, cz, R, Hm, hillRock, Math.PI, 0.13, 3.2, 7.5);
     // the drift: floor, walls, a thick rock roof that also closes the slot in the hill
@@ -305,7 +305,7 @@ export function createSecrets(ctx) {
     [zl - 0.55, zr + 0.55].forEach((z) => solid(G.box(0.45, h + 0.5, 0.45), timber, { x: x0 - 0.2, y: (h + 0.5) / 2, z }));
     solid(G.box(0.5, 0.5, w + 2.2), timber, { x: x0 - 0.2, y: h + 0.45, z: tz });
     sign(x0 - 2.5, tz - 4.2, rad(-90), 'CLAIM No. 92', ['Uranium. Adit and mill.', 'Hard hats past this point.'], { w: 3.2, wood: true });
-    sign(166, 46, rad(-105), 'MINE ROAD', ['Private track. 2 km to the claim.'], { w: 3.0, wood: true, y: 1.5 });
+    sign(168.4, 46, rad(-105), 'MINE ROAD', ['Private track. 2 km to the claim.'], { w: 3.0, wood: true, y: 1.5 }); // on the verge, clear of the track
     { const hx = 192, hz = 158; // open-front tool shed
       solid(G.box(3.2, 0.1, 2.4), plank, { x: hx, y: 0.05, z: hz }); addSurf(hx - 1.6, hx + 1.6, hz - 1.2, hz + 1.2, 0.1);
       solid(G.box(3.2, 2.4, 0.1), plank, { x: hx, y: 1.3, z: hz + 1.2 }); addBox(hx - 1.6, hx + 1.6, 0, 2.5, hz + 1.1, hz + 1.3);

@@ -75,7 +75,7 @@ export function createMissions(ctx) {
       { obj: 'shop', name: 'Find the Critical Mass store', at: SP.front || [162, 1.2, -131], hint: 'Next to the Half-Life Mart.' },
       { obj: 'outfit', name: 'Buy an outfit', at: SP.kiosk },
       { obj: 'car', name: 'Buy a car', at: SP.kiosk },
-      { obj: 'house', name: 'Buy the lake house', at: SP.kiosk, hint: '$25,000,000. It has a dock.' },
+      { obj: 'house', name: 'Buy The Ridge', at: SP.kiosk, hint: '$40,000,000. The walled estate on the rise behind town. The gate opens for the deed holder.' },
       { obj: 'rights', name: 'Buy the reactor rights', at: SP.kiosk, hint: '$100,000,000. Bounties, fuel sales and ad money all count. Ore grows back every three minutes.' },
     ] },
   ];
