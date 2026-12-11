@@ -29,29 +29,38 @@ const BANK = [
 ];
 // photo spots: where to stand, what to look at, and how the feed reacts. likes is the base; the first photo of a spot earns it in full.
 const SPOTS = [
-  { id: 'silo', name: 'The reactor building', at: [0, 6, 0], r: 60, likes: 9000, cap: 'Ten megawatts. One truck. #microreactor' },
-  { id: 'control', name: 'The video wall', at: [40, 2.4, 7.0], r: 10, likes: 26000, cap: 'The wall knows everything. 550 °C, all day.' },
-  { id: 'datahall', name: 'The racks', at: [15, 1.4, -56], r: 26, inside: [-4, 44, -66, -44], likes: 22000, cap: 'Eight megawatts of blinking lights.' },
-  { id: 'dcroof', name: 'The data hall roof', at: [20, 10, -55], r: 24, minY: 8, likes: 34000, cap: 'Roof access. Fans, not rivers.' },
-  { id: 'turbines', name: 'The wind farm', at: [[-150, -140], [-186, -108], [-214, -62], [-232, -8], [-120, -190], [-240, 50]], r: 70, likes: 15000, cap: 'Backup.' },
-  { id: 'plane', name: 'Airborne', self: 'plane', likes: 150000, cap: 'Office view today.' },
-  { id: 'chute', name: 'Under the canopy', self: 'chute', likes: 220000, cap: 'Did not stick the landing. Posting anyway.' },
-  { id: 'mine', name: 'The ore face', at: [221, 1.7, 152], r: 9, likes: 90000, cap: 'It glows. I am told that is normal.' },
-  { id: 'cascade', name: 'The cascade', at: [-12, 1.6, -216], r: 18, likes: 120000, cap: 'Restricted area. Oops.' },
-  { id: 'bunker', name: 'The old pool reactor', at: [-224, 0.9, 25], r: 15, likes: 400000, cap: '1962 called. It still glows blue.' },
-  { id: 'vault', name: 'The vault', at: [-219, 1.0, 33], r: 6, likes: 180000, cap: 'The code was 92. Obviously.' },
-  { id: 'duck', name: 'The duck', at: [-36, 0, -24], r: 9, likes: 60000, cap: 'Duck.' },
-  { id: 'cat', name: 'The cat', at: [9.8, 2.2, -10.25], r: 9, likes: 85000, cap: 'Cat on the transformer. It does not care.' },
-  { id: 'desk', name: 'The fuel desk', at: [246.5, 1.4, 31], r: 7, likes: 12000, cap: 'Sold a fuel assembly before lunch.' },
-  { id: 'store', name: 'The store', at: [170.5, 1.4, -116], r: 12, likes: 14000, cap: 'Energy drink license acquired.' },
-  { id: 'plant', name: 'The plant', at: [30, 4, -20], r: 140, minY: 25, likes: 40000, cap: 'The whole plant from the air. Hard to believe it is one truckload.' },
+  { id: 'silo', name: 'The reactor building', at: [0, 6, 0], r: 60, likes: 2200, cap: 'Ten megawatts. One truck. #microreactor' },
+  { id: 'control', name: 'The video wall', at: [40, 2.4, 7.0], r: 10, likes: 4200, cap: 'The wall knows everything. 550 °C, all day.' },
+  { id: 'datahall', name: 'The racks', at: [15, 1.4, -56], r: 26, inside: [-4, 44, -66, -44], likes: 3600, cap: 'Eight megawatts of blinking lights.' },
+  { id: 'dcroof', name: 'The data hall roof', at: [20, 10, -55], r: 24, minY: 8, likes: 6500, cap: 'Roof access. Fans, not rivers.' },
+  { id: 'turbines', name: 'The wind farm', at: [[-150, -140], [-186, -108], [-214, -62], [-232, -8], [-120, -190], [-240, 50]], r: 70, likes: 2600, cap: 'Backup.' },
+  { id: 'plane', name: 'Airborne', self: 'plane', likes: 16000, cap: 'Office view today.' },
+  { id: 'chute', name: 'Under the canopy', self: 'chute', likes: 24000, cap: 'Did not stick the landing. Posting anyway.' },
+  { id: 'mine', name: 'The ore face', at: [221, 1.7, 152], r: 9, likes: 12000, cap: 'It glows. I am told that is normal.' },
+  { id: 'cascade', name: 'The cascade', at: [-12, 1.6, -216], r: 18, likes: 15000, cap: 'Restricted area. Oops.' },
+  { id: 'bunker', name: 'The old pool reactor', at: [-224, 0.9, 25], r: 15, likes: 38000, cap: '1962 called. It still glows blue.' },
+  { id: 'vault', name: 'The vault', at: [-219, 1.0, 33], r: 6, likes: 21000, cap: 'The code was 92. Obviously.' },
+  { id: 'duck', name: 'The duck', at: [-36, 0, -24], r: 9, likes: 7500, cap: 'Duck.' },
+  { id: 'cat', name: 'The cat', at: [9.8, 2.2, -10.25], r: 9, likes: 9000, cap: 'Cat on the transformer. It does not care.' },
+  { id: 'desk', name: 'The fuel desk', at: [246.5, 1.4, 31], r: 7, likes: 2400, cap: 'Sold a fuel assembly before lunch.' },
+  { id: 'store', name: 'The store', at: [170.5, 1.4, -116], r: 12, likes: 2800, cap: 'Energy drink license acquired.' },
+  { id: 'plant', name: 'The plant', at: [30, 4, -20], r: 140, minY: 25, likes: 9000, cap: 'The whole plant from the air. Hard to believe it is one truckload.' },
 ];
-const VIRAL_POST = 300000, VIRAL_TOTAL = 500000;
+// one post cannot go viral on its own; the total needs most of the spots, well framed
+const VIRAL_POST = 60000, VIRAL_TOTAL = 140000;
+// the DOE-authorized reactors that reached criticality in 2026, in order (as of December 2026)
+const CRITICAL = [
+  { id: 'antares-mark-0', co: 'Antares Nuclear', rx: 'Mark-0', date: 'June 4, 2026', where: 'Idaho National Laboratory, Idaho', note: 'The first advanced reactor to go critical under the DOE Reactor Pilot Program, and the first privately developed non-light-water reactor to do so in the United States in four decades. Sodium heat pipes and TRISO fuel.' },
+  { id: 'valar-ward-250', co: 'Valar Atomics', rx: 'Ward 250', date: 'June 18, 2026', where: 'Utah San Rafael Energy Lab, Emery County, Utah', note: 'The first DOE-authorized reactor built outside a national laboratory. It ran at full power, 100 kWt, on July 2.' },
+  { id: 'deployable-unity', co: 'Deployable Energy', rx: 'Unity', date: 'June 30, 2026', where: 'Idaho National Laboratory, Idaho', note: 'The third DOE-authorized criticality, under the Nuclear Energy Launch Pad. It met the executive order goal of three before July 4.' },
+  { id: 'aalo-x', co: 'Aalo Atomics', rx: 'Aalo-X', date: 'July 4, 2026, 00:20 MT', where: 'Idaho National Laboratory, Idaho', note: 'The fourth. A sodium-cooled critical test reactor, built in under a year on DOE land next to INL. From founding to fission in less than three years.' },
+  { id: 'oklo-groves', co: 'Oklo', rx: 'Groves Isotope Test Reactor', date: 'August 5, 2026', where: 'Lockhart, Texas', note: 'The fifth, and the first DOE-authorized reactor to go critical on private land.' },
+];
 
 export function createQuests(ctx) {
-  const { scene, M, G, mat, scenery, addBox, addSurf, makeDoor, doorLeaf, terrainY, litMat, TX, withSet, occluders, INDOORS, HARD, rigMats, helpers, secrets, dc, traffic, roadCar } = ctx;
+  const { scene, M, G, mat, scenery, addBox, addSurf, makeDoor, doorLeaf, terrainY, litMat, TX, withSet, occluders, INDOORS, HARD, rigMats, helpers, secrets, dc, traffic, roadCar, POND } = ctx;
   const { solid, flush, room, canvasFace, plaque, hitbox, light, lampBox } = helpers;
-  const S = { cash: 0, posts: [], hits: 0, drinks: 0, buzz: 0, fling: null, dazed: 0, honk: new Map(), side: 0, wasChute: false, wantPhoto: false, snapT: 0, feedOpen: false, examOpen: false, exam: null, shotFlash: 0 };
+  const S = { cash: 0, posts: [], hits: 0, drinks: 0, buzz: 0, fling: null, dazed: 0, honk: new Map(), side: 0, wasChute: false, wantPhoto: false, snapT: 0, feedOpen: false, examOpen: false, exam: null, shotFlash: 0, visited: new Set(), visitT: 0, placesOpen: true };
   const H = {}; // host hooks, set by bind()
   const rad = THREE.MathUtils.degToRad;
   const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1000 ? (n / 1000).toFixed(n >= 1e4 ? 0 : 1) + 'k' : String(Math.round(n)));
@@ -135,11 +144,57 @@ export function createQuests(ctx) {
     const screen = canvasFace(512, 320, (g) => { g.fillStyle = '#071a14'; g.fillRect(0, 0, 512, 320); g.fillStyle = '#4fe0a8'; g.font = '700 46px Inter, Aspekta, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText('NUCLEAR HISTORY', 36, 90); g.fillText('EXAM', 36, 150); g.fillStyle = '#9ad7c0'; g.font = '500 30px Inter, Aspekta, system-ui, sans-serif'; g.fillText('5 questions · 4 to pass · touch to begin', 36, 250); }, { emissive: 0.6 });
     const sc = scenery(new THREE.PlaneGeometry(0.62, 0.4), screen, { x: kx, y: y0 + 1.29, z: kz - 0.04, rx: 0.35, ry: Math.PI, cast: false }); sc.userData.use = 'exam'; sc.userData.name = 'Exam kiosk'; occluders.push(sc);
     addBox(kx - 0.3, kx + 0.3, y0, y0 + 1.5, kz - 0.25, kz + 0.25);
+    // the wall of criticality: the DOE-authorized reactors that went critical in 2026, one frame each
+    const plate = canvasFace(1024, 128, (g) => { g.fillStyle = '#1b1612'; g.fillRect(0, 0, 1024, 128); g.fillStyle = '#ffd040'; g.font = '700 54px Inter, Aspekta, system-ui, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText('WENT CRITICAL  ·  DOE-AUTHORIZED  ·  2026', 512, 64); }, { emissive: 0.35 });
+    scenery(new THREE.PlaneGeometry(3.6, 0.45), plate, { x: 173.0, y: y0 + 2.25, z: ST.z0 + 0.17, cast: false });
+    CRITICAL.forEach((c, i) => {
+      const x = 171.5 + i * 0.75;
+      solid(G.box(0.68, 0.52, 0.04), dark, { x, y: y0 + 1.6, z: ST.z0 + 0.19 });
+      const face = canvasFace(512, 384, (g) => { g.fillStyle = '#0f1216'; g.fillRect(0, 0, 512, 384); g.fillStyle = '#4fe0a8'; g.fillRect(28, 40, 8, 110); g.fillStyle = '#fffcf4'; g.textBaseline = 'top'; g.font = '700 44px Inter, Aspekta, system-ui, sans-serif'; g.fillText(c.co, 54, 40); g.font = '500 34px Inter, Aspekta, system-ui, sans-serif'; g.fillStyle = '#d9dadc'; g.fillText(c.rx, 54, 100); g.fillStyle = '#9a9b9f'; g.font = '500 26px Inter, Aspekta, system-ui, sans-serif'; g.fillText('Critical ' + c.date, 54, 200); const w = c.where.split(',')[0]; g.fillText(w, 54, 240); g.fillStyle = '#4fe0a8'; g.font = '600 22px Inter, Aspekta, system-ui, sans-serif'; g.fillText('No. ' + (i + 1) + ' of 5', 54, 320); }, { emissive: 0.3 });
+      const m = scenery(new THREE.PlaneGeometry(0.6, 0.45), face, { x, y: y0 + 1.6, z: ST.z0 + 0.215, cast: false });
+      m.userData.use = 'read'; m.userData.name = c.co + ' · ' + c.rx; m.userData.text = `<b>${c.co} · ${c.rx}</b> · Critical ${c.date} · ${c.where}. ${c.note}`; occluders.push(m);
+      // a real photo replaces the card when photos/critical/<id>.jpg exists in the repo
+      new THREE.TextureLoader().load(`photos/critical/${c.id}.jpg`, (tex) => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; face.map = tex; face.emissiveMap = tex; face.emissiveIntensity = 0.15; face.needsUpdate = true; }, undefined, () => {});
+    });
     plaque(ST.x1 - 0.17, y0 + 1.9, -113.2, -Math.PI / 2, 'House rules', ['Energy drinks go to certificate holders only.', 'The nuclear history exam is at the kiosk.', 'Four of five to pass. Retakes are free.', 'First can is on the house with a fresh certificate.', 'After that, $4. We take uranium money.'], 1.2);
     lampBox(ST.x0 + 2.5, y0 + ST.h - 0.06, -116, 1.6, 0xfff6e6); lampBox(ST.x1 - 2.5, y0 + ST.h - 0.06, -116, 1.6, 0xfff6e6); light(ST.x0 + 4.5, y0 + 2.8, -116, 0xfff6e6, 9, 12);
     HARD.push([ST.x0 - 6.5, ST.x1 + 0.5, ST.z0 - 0.5, ST.z1 + 0.5]); INDOORS.push([ST.x0, ST.x1, ST.z0, ST.z1]);
   }
   buildDesk(); buildStore(); flush();
+
+  // ---------------------------------------------------------------- places to visit: a short list on screen that ticks off as you reach each one
+  const inRect = (p, x0, x1, z0, z1) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1;
+  const TURB = SPOTS.find((x) => x.id === 'turbines').at;
+  const VISITS = [
+    { id: 'hall', name: 'Reactor hall', test: (p) => inRect(p, -6.5, 12.5, -6, 6) && p.y < 5 },
+    { id: 'silotop', name: 'Silo top deck', test: (p) => p.y > 6 && Math.hypot(p.x, p.z) < 3.6 },
+    { id: 'control', name: 'Control room', test: (p) => inRect(p, 33, 47, 6.9, 12.3) },
+    { id: 'datahall', name: 'Data hall', test: (p) => inRect(p, dc.HX0, dc.HX1, dc.HZ0, dc.HZ1) && p.y < 5 },
+    { id: 'dcroof', name: 'Data hall roof', test: (p) => inRect(p, dc.HX0, dc.HX1, dc.HZ0, dc.HZ1) && p.y > dc.HH - 1.5 },
+    { id: 'casks', name: 'Cask pad', test: (p) => Math.hypot(p.x + 12, p.z + 14.5) < 10 },
+    { id: 'park', name: 'Reactor park', test: (p) => [[91, -1.5], [108.5, -22], [96.5, -44.5]].some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 14) },
+    { id: 'airfield', name: 'Airfield', test: (p) => Math.hypot(p.x - 62, p.z - 48) < 26 },
+    { id: 'pond', name: 'The pond', test: (p) => Math.hypot((p.x - POND.x) / (POND.rx + 6), (p.z - POND.z) / (POND.rz + 6)) < 1 },
+    { id: 'turbines', name: 'Wind farm', test: (p) => TURB.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 25) },
+    { id: 'store', name: 'Half-Life Mart', hidden: true, test: (p) => inRect(p, ST.x0 - 8, ST.x1 + 1, ST.z0 - 2, ST.z1 + 2) },
+    { id: 'desk', name: 'Fuel desk', hidden: true, test: (p) => inRect(p, FD.x0, FD.x1, FD.z0, FD.z1 + 3) },
+    { id: 'mine', name: 'Claim No. 92', hidden: true, test: (p) => p.x > 193 && p.x < 237 && Math.abs(p.z - 152) < 14 },
+    { id: 'cascade', name: 'Enrichment hall', hidden: true, test: (p) => inRect(p, -32, 8, -223, -207) },
+    { id: 'bunker', name: 'ATX-1 bunker', hidden: true, test: (p) => inRect(p, -228, -205, 18.5, 34.5) },
+  ];
+  function renderPlaces(popId) {
+    const el = $('#wPlaces'); if (!el) return;
+    const n = VISITS.filter((v) => S.visited.has(v.id)).length;
+    el.classList.toggle('collapsed', !S.placesOpen);
+    el.innerHTML = `<button class="plHead" type="button"><span>Places · ${n} / ${VISITS.length}</span><span class="plArrow">${S.placesOpen ? '–' : '+'}</span></button><ul class="plList">` +
+      VISITS.map((v) => { const d = S.visited.has(v.id); return `<li class="${d ? 'done' : ''}${v.id === popId ? ' pop' : ''}${v.hidden && !d ? ' mystery' : ''}"><span class="box"></span><span class="name">${v.hidden && !d ? '? ? ?' : v.name}</span></li>`; }).join('') + '</ul>';
+    el.querySelector('.plHead').addEventListener('click', () => { S.placesOpen = !S.placesOpen; H.save?.('placesOpen', S.placesOpen); renderPlaces(); });
+  }
+  function checkPlaces(W) {
+    if (W.state.vehicle) return;
+    const p = W.state.pos;
+    for (const v of VISITS) { if (S.visited.has(v.id) || !v.test(p)) continue; S.visited.add(v.id); H.save?.('visited', [...S.visited]); renderPlaces(v.id); H.audio?.chime?.(); if (v.hidden) H.gain?.(`Found · ${v.name}`, 'place'); }
+  }
 
   // ---------------------------------------------------------------- objectives
   const OBJ = [
@@ -170,7 +225,7 @@ export function createQuests(ctx) {
       if (!total) { toast('The buyer looks at your empty hands. "Come back with product. Ore is fine. Assemblies are better."'); return true; }
       const parts = []; for (const k of ['ore', 'cake', 'haleu', 'fuel']) if (st[k]) parts.push(`${st[k]} ${PRICE_NAMES[k]}${k === 'fuel' ? (st[k] > 1 ? 'ies' : 'y') : ''}`);
       for (const k of ['ore', 'cake', 'haleu', 'fuel']) st[k] = 0; secrets.refreshStock();
-      S.cash += total; H.save?.('cash', S.cash); refreshHud();
+      S.cash += total; H.save?.('cash', S.cash); refreshHud(); H.gain?.(`+${money(total)}`, 'cash');
       toast(`<b>Sold</b> · ${parts.join(', ')} · ${money(total)} wired to your account. "Pleasure doing business."`, true); audio.click(); objectives.complete('sell'); return true;
     }
     if (t.use === 'clerk') {
@@ -181,7 +236,7 @@ export function createQuests(ctx) {
       if (!walk.has('exam')) { toast('The fridge is locked. A card on the door reads: certificate holders only. The kiosk is by the snacks.'); return true; }
       if (S.drinks && S.cash < DRINK) { toast(`A can is ${money(DRINK)}. You have ${money(S.cash)}. The fuel desk in the industrial park pays cash for uranium.`); return true; }
       if (S.drinks) { S.cash -= DRINK; H.save?.('cash', S.cash); }
-      S.drinks++; H.save?.('drinks', S.drinks); S.buzz = 90; refreshHud();
+      S.drinks++; H.save?.('drinks', S.drinks); S.buzz = 90; refreshHud(); H.gain?.(S.drinks > 1 ? `FAST NEUTRON · -${money(DRINK)}` : 'FAST NEUTRON · on the house', 'buzz');
       toast(`<b>FAST NEUTRON</b> · ${S.drinks === 1 ? 'on the house. ' : ''}Ninety seconds of extra speed. It tastes like static.`, true); audio.click(); objectives.complete('drink'); return true;
     }
     if (t.use === 'exam') { openExam(); return true; }
@@ -204,7 +259,7 @@ export function createQuests(ctx) {
       const pass = E.right >= 4, had = H.walk?.has('exam');
       body.innerHTML = `<p class="exQ">${E.right} of 5.</p><p class="exRes">${pass ? (had ? 'Still certified. The clerk nods.' : 'Certificate issued. The fridge is yours.') : 'Not yet. Four of five earns the certificate. Retakes are free.'}</p><button class="kpKey kpOk exBtn" data-x="close">${pass ? 'Done' : 'Try again'}</button>`;
       $('#examStep').textContent = pass ? 'Passed' : 'Failed';
-      if (pass && !had) { H.walk.grant('exam'); H.saveInv?.(); H.objectives.complete('exam'); H.toast?.('<b>Certificate</b> · nuclear history, passed. Energy drinks unlocked.', true); H.audio?.click(); }
+      if (pass && !had) { H.walk.grant('exam'); H.saveInv?.(); H.objectives.complete('exam'); H.gain?.('Nuclear history certificate', 'item'); H.toast?.('<b>Certificate</b> · nuclear history, passed. Energy drinks unlocked.', true); H.audio?.click(); }
       return;
     }
     const q = E.qs[E.i], opts = shuffle(q.a.map((text, k) => ({ text, ok: k === 0 })));
@@ -235,9 +290,9 @@ export function createQuests(ctx) {
   const _f = new THREE.Vector3(), _d = new THREE.Vector3();
   function scoreShot() {
     const W = H.walk, p = W.state.pos, cam = H.camera; cam.getWorldDirection(_f);
-    let best = null;
+    let best = null, bestQ = 1, quality = 1;
     for (const s of SPOTS) {
-      let ok = false;
+      let ok = false; quality = 1;
       if (s.self === 'plane') ok = !!(W.state.vehicle && W.state.vehicle.type === 'plane' && W.state.vehicle.airborne);
       else if (s.self === 'chute') ok = !!W.state.chute;
       else {
@@ -248,20 +303,21 @@ export function createQuests(ctx) {
           const ax = a[0], ay = a.length > 2 ? a[1] : p.y + 1, az = a.length > 2 ? a[2] : a[1];
           const d = Math.hypot(ax - p.x, az - p.z); if (d > s.r) continue;
           _d.set(ax - cam.position.x, ay - cam.position.y, az - cam.position.z).normalize();
-          if (_d.dot(_f) > Math.cos(rad(d < 3 ? 70 : 38))) { ok = true; break; }
+          const lim = Math.cos(rad(d < 3 ? 70 : 38)), dot = _d.dot(_f);
+          if (dot > lim) { ok = true; quality = (0.55 + 0.45 * Math.min(1, (dot - lim) / (1 - lim))) * (1 - 0.4 * Math.min(1, Math.max(0, (d - s.r * 0.35) / (s.r * 0.65)))); break; } // centred and close scores best
         }
       }
-      if (ok && (!best || s.likes > best.likes)) best = s;
+      if (ok && (!best || s.likes > best.likes)) { best = s; bestQ = quality; }
     }
     const seen = new Set(S.posts.map((x) => x.id));
-    if (!best) return { id: 'misc', name: 'A photo', cap: ['Nice sky.', 'Golden hour again.', 'Just vibes.', 'Walked here.'][Math.floor(Math.random() * 4)], likes: Math.round(200 + Math.random() * 1000) };
+    if (!best) return { id: 'misc', name: 'A photo', cap: ['Nice sky.', 'Golden hour again.', 'Just vibes.', 'Walked here.'][Math.floor(Math.random() * 4)], likes: Math.round(120 + Math.random() * 600) };
     const fresh = !seen.has(best.id);
-    return { id: best.id, name: best.name, cap: fresh ? best.cap : best.cap + ' (again)', likes: Math.round(best.likes * (0.85 + Math.random() * 0.3) * (fresh ? 1 : 0.08)) };
+    return { id: best.id, name: best.name, cap: fresh ? best.cap : best.cap + ' (again)', likes: Math.round(best.likes * bestQ * (0.9 + Math.random() * 0.2) * (fresh ? 1 : 0.05)) };
   }
   function post(shot, img) {
     const p = { id: shot.id, name: shot.name, cap: shot.cap, likes: shot.likes, shown: 0, img, t: Date.now() };
     S.posts.unshift(p); if (S.posts.length > 12) S.posts.length = 12; savePosts(); S.shotFlash = 1;
-    H.audio?.click(); H.toast?.(`<b>Posted to Y</b> · ${shot.name} · ${fmt(shot.likes)} likes and climbing`, true);
+    H.audio?.click(); H.toast?.(`<b>Posted to Y</b> · ${shot.name} · ${fmt(shot.likes)} likes and climbing`, true); H.gain?.(`Y · +${fmt(shot.likes)} likes`, 'post');
     const total = S.posts.reduce((a, x) => a + x.likes, 0);
     const viralDone = H.objectives.list().some((o) => o.id === 'viral' && o.done);
     if ((shot.likes >= VIRAL_POST || total >= VIRAL_TOTAL) && !viralDone) { setTimeout(() => { H.toast?.(`<b>Viral</b> · ${shot.name} is everywhere. ${fmt(total / 30)} followers and climbing.`, true); H.objectives.complete('viral'); }, 2500); }
@@ -336,6 +392,7 @@ export function createQuests(ctx) {
     const ch = !!W.state.chute;
     if (S.wasChute && !ch) { const p = W.state.pos; if (p.x > dc.HX0 && p.x < dc.HX1 && p.z > dc.HZ0 && p.z < dc.HZ1 && p.y > dc.HH - 1.5) { const first = H.objectives.complete('roofdrop'); H.toast?.(first ? '<b>Rooftop delivery</b> · you parachuted onto the data hall. The ladder down is at the north-west corner.' : 'On the data hall roof again. The ladder is at the north-west corner.', first); } }
     S.wasChute = ch;
+    if ((S.visitT += dt) > 0.4) { S.visitT = 0; checkPlaces(W); }
     updateTraffic(dt, W);
   }
   function onKey(k) {
@@ -344,15 +401,16 @@ export function createQuests(ctx) {
     if (k === 'x') { openFeed(); return true; }
     return false;
   }
-  /** Host hooks: walk, camera, toast, audio, objectives, save(k, v), saveInv(), cashEl, buzzEl, saved { cash, posts, hits, drinks }. */
+  /** Host hooks: walk, camera, toast, audio, objectives, gain(text, kind), save(k, v), saveInv(), cashEl, buzzEl, saved { cash, posts, hits, drinks, visited, placesOpen }. */
   function bind(h) {
     Object.assign(H, h);
     const sv = h.saved || {};
     S.cash = +sv.cash || 0; S.hits = +sv.hits || 0; S.drinks = +sv.drinks || 0;
     S.posts = Array.isArray(sv.posts) ? sv.posts.filter((p) => p && p.img).map((p) => ({ ...p, shown: p.likes })) : [];
+    S.visited = new Set(Array.isArray(sv.visited) ? sv.visited : []); S.placesOpen = sv.placesOpen !== undefined ? !!sv.placesOpen : !(window.innerWidth < 720); renderPlaces();
     $('#examBody')?.addEventListener('click', examClick); $('#examClose')?.addEventListener('click', closeExam); $('#feedClose')?.addEventListener('click', closeFeed);
     $('#wPhotoBtn')?.addEventListener('click', takePhoto); $('#wFeedBtn')?.addEventListener('click', () => (S.feedOpen ? closeFeed() : openFeed()));
     refreshHud();
   }
-  return { objectives: OBJ, label, interact, update, afterRender, onKey, bind, takePhoto, openFeed, closeFeed, openExam, closeExam, state: S, spots: SPOTS, places: { desk: FD, store: ST }, traffic };
+  return { objectives: OBJ, label, interact, update, afterRender, onKey, bind, takePhoto, openFeed, closeFeed, openExam, closeExam, state: S, spots: SPOTS, visits: VISITS, critical: CRITICAL, places: { desk: FD, store: ST }, traffic };
 }

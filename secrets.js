@@ -539,8 +539,8 @@ export function createSecrets(ctx) {
   }
   function interact(t) {
     const st = S.stock, { walk, toast, audio, objectives } = H;
-    if (t.item === 'pickaxe') { walk.grant('pickaxe'); H.saveInv?.(); refreshStock(); toast('<b>Pickaxe</b> · the ore is in the adit', true); audio.click(); return true; }
-    if (t.item === 'vial') { walk.grant('vial'); H.saveInv?.(); refreshStock(); toast('<b>Sample vial</b> · natural uranium, 0.7 % U-235', true); audio.click(); objectives.complete('vault'); return true; }
+    if (t.item === 'pickaxe') { walk.grant('pickaxe'); H.saveInv?.(); refreshStock(); toast('<b>Pickaxe</b> · the ore is in the adit', true); audio.click(); H.gain?.('Pickaxe', 'item'); return true; }
+    if (t.item === 'vial') { walk.grant('vial'); H.saveInv?.(); refreshStock(); toast('<b>Sample vial</b> · natural uranium, 0.7 % U-235', true); audio.click(); objectives.complete('vault'); H.gain?.('Sample vial', 'item'); return true; }
     if (!t.use) return false;
     if (t.use === 'read') { toast(t.object.userData.text); audio.click(); return true; }
     if (t.use === 'vend') {
@@ -553,24 +553,24 @@ export function createSecrets(ctx) {
       if (!walk.has('pickaxe')) { toast('You need a pickaxe. There is one in the tool shed by the portal.'); return true; }
       n.hits--; audio.footstep(true); n.flash = 1;
       if (n.hits > 0) { toast(`<b>Chip</b> · ${n.hits} more swing${n.hits > 1 ? 's' : ''}`); n.crystals[n.crystals.length - n.hits - 1].visible = false; return true; }
-      n.crystals.forEach((c) => { c.material = oreDead; c.visible = true; }); n.deadAt = performance.now(); st.ore++; refreshStock(); toast('<b>Uranium ore</b> · one cart load. The mill is down the track.', true); audio.click(); objectives.complete('pick'); return true;
+      n.crystals.forEach((c) => { c.material = oreDead; c.visible = true; }); n.deadAt = performance.now(); st.ore++; refreshStock(); toast('<b>Uranium ore</b> · one cart load. The mill is down the track.', true); audio.click(); objectives.complete('pick'); H.gain?.('+1 uranium ore', 'ore'); return true;
     }
     if (t.use === 'mill') {
       if (st.ore < 3) { toast(`The mill needs three ore. You have ${st.ore}.`); return true; }
-      st.ore -= 3; st.cake++; refreshStock(); toast('<b>Yellowcake</b> · crushed, leached and dried. One drum of U3O8 on the pallet.', true); audio.click(); objectives.complete('mill'); return true;
+      st.ore -= 3; st.cake++; refreshStock(); toast('<b>Yellowcake</b> · crushed, leached and dried. One drum of U3O8 on the pallet.', true); audio.click(); objectives.complete('mill'); H.gain?.('+1 yellowcake · -3 ore', 'cake'); return true;
     }
     if (t.use === 'feed') {
       if (S.run) { toast(`The cascade is running. ${Math.round(S.run.t / S.run.dur * 100)} % done.`); return true; }
       if (st.cake < 1) { toast('The feed station needs a drum of yellowcake from the mill.'); return true; }
-      st.cake--; refreshStock(); S.run = { t: 0, dur: 24 }; toast('<b>Cascade started</b> · yellowcake to UF6, then stage by stage to 19.75 %. About half a minute.', true); audio.click(); return true;
+      st.cake--; refreshStock(); S.run = { t: 0, dur: 24 }; toast('<b>Cascade started</b> · yellowcake to UF6, then stage by stage to 19.75 %. About half a minute.', true); audio.click(); H.gain?.('-1 yellowcake · feeding the cascade', 'cake'); return true;
     }
     if (t.use === 'fab') {
       if (st.haleu < 1) { toast('The bench needs a HALEU canister from the cascade.'); return true; }
-      st.haleu--; st.fuel++; refreshStock(); toast('<b>Fuel assembly</b> · pellets pressed, pins loaded, bundle sealed. Take it to the silo top.', true); audio.click(); objectives.complete('fab'); return true;
+      st.haleu--; st.fuel++; refreshStock(); toast('<b>Fuel assembly</b> · pellets pressed, pins loaded, bundle sealed. Take it to the silo top.', true); audio.click(); objectives.complete('fab'); H.gain?.('+1 fuel assembly · -1 HALEU', 'fuel'); return true;
     }
     if (t.use === 'fuelport') {
       if (st.fuel < 1) { toast('The port takes fresh fuel assemblies. Build one at the enrichment hall first.'); return true; }
-      st.fuel--; refreshStock(); S.portFlash = 1; toast('<b>Fresh fuel loaded</b> · from the mine to the core. The whole chain, done by you.', true); audio.click(); objectives.complete('fuelchain'); return true;
+      st.fuel--; refreshStock(); S.portFlash = 1; toast('<b>Fresh fuel loaded</b> · from the mine to the core. The whole chain, done by you.', true); audio.click(); objectives.complete('fuelchain'); H.gain?.('Fuel loaded into the core', 'fuel'); return true;
     }
     return false;
   }
@@ -586,7 +586,7 @@ export function createSecrets(ctx) {
     });
   }
   function update(dt, t, player) {
-    if (S.run) { S.run.t += dt; if (S.run.t >= S.run.dur) { S.run = null; S.stock.haleu++; refreshStock(); H.toast?.('<b>HALEU canister</b> · 19.75 % U-235, sealed. The fuel bench is at the far end of the hall.', true); H.audio?.click(); H.objectives?.complete('enrich'); } }
+    if (S.run) { S.run.t += dt; if (S.run.t >= S.run.dur) { S.run = null; S.stock.haleu++; refreshStock(); H.toast?.('<b>HALEU canister</b> · 19.75 % U-235, sealed. The fuel bench is at the far end of the hall.', true); H.audio?.click(); H.objectives?.complete('enrich'); H.gain?.('+1 HALEU canister', 'haleu'); } }
     if (S.feedGauge && player && Math.hypot(player.x - 3, player.z + 217) < 30) { const f = S.run ? S.run.t / S.run.dur : 0; S.feedGauge.draw('Cascade', S.run ? (0.7 + 19.05 * f).toFixed(2) : S.stock.haleu ? '19.75' : '0.00', '% U-235', S.run ? `Stage ${Math.min(34, 1 + Math.floor(f * 34))} of 34` : S.stock.haleu ? 'Product sealed' : 'Idle · feed a drum', f, !!S.run); }
     if (S.fabGauge && player && Math.hypot(player.x + 30, player.z + 210) < 30) S.fabGauge.draw('Fuel bench', String(S.stock.fuel), 'assemblies', S.stock.haleu ? 'HALEU on hand' : 'Waiting for HALEU', undefined, false);
     for (const n of S.nodes) {

@@ -3144,7 +3144,7 @@ let indoorsF = 0, prevScram = false;
 // ------------------------------------------------------------------ life: workers on routes, seated operators, birds, moths
 const rigMats = () => ({ hivis: M.hivis(), denim: M.denim(), skin: M.skin(), shirt: M.shirt(), reflect: M.reflect(), boot: M.boot(), hat: M.ceramic(0xf2e9c8), lamp: new THREE.MeshBasicMaterial({ color: 0x555555 }) });
 // things to do with what the hidden places give you: a fuel buyer, a store with an exam, a camera and a feed, traffic that hits
-const quests = createQuests({ scene, M, G, mat, scenery, addBox, addSurf, makeDoor, doorLeaf, terrainY, litMat, TX, withSet, occluders, INDOORS, HARD, rigMats, helpers: secrets.helpers, secrets, dc: { HX0: -4, HX1: 44, HZ0: -66, HZ1: -44, HH: HH_W }, traffic: outskirts.cars, roadCar: movers.car });
+const quests = createQuests({ scene, M, G, mat, scenery, addBox, addSurf, makeDoor, doorLeaf, terrainY, litMat, TX, withSet, occluders, INDOORS, HARD, rigMats, helpers: secrets.helpers, secrets, dc: { HX0: -4, HX1: 44, HZ0: -66, HZ1: -44, HH: HH_W }, traffic: outskirts.cars, roadCar: movers.car, POND });
 const npcs = [];
 (function buildLife() {
   const mats = rigMats();
@@ -3350,7 +3350,7 @@ const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, 
     if (t.npc !== undefined) speak(t.npc);
     if (secrets.interact(t)) return;
     if (quests.interact(t)) return;
-    if (t.item === 'badge') { walk.grant('badge'); saveSetting('inventory', [...walk.state.inventory]); if (interiors.badge) interiors.badge.visible = false; if (interiors.badgeTray) delete interiors.badgeTray.userData.item; toast('<b>Visitor badge</b> · welcome on site', true); audio.click(); objectives.complete('badge'); }
+    if (t.item === 'badge') { walk.grant('badge'); saveSetting('inventory', [...walk.state.inventory]); if (interiors.badge) interiors.badge.visible = false; if (interiors.badgeTray) delete interiors.badgeTray.userData.item; toast('<b>Visitor badge</b> · welcome on site', true); audio.click(); objectives.complete('badge'); gainFx('Visitor badge', 'item'); }
     if (t.locked) { if (t.locked.lock === 'badge') toast('Locked. Visitor badges are on the gatehouse counter.'); else if (t.locked.lock === 'vault') openKeypad(t.locked, secrets.vaultKeypad); else openKeypad(t.locked); }
   },
   onVehicle(v, ev, dt) {
@@ -3382,6 +3382,8 @@ const WALK_SPAWN = { x: 3.0, z: 12.5, yaw: 0, pitch: -0.05 };
 
 // ------------------------------------------------------------------ game layer: toast, site map, fast travel, checklist, talking, lamp
 let toastT = null;
+/** A pill that rises by the HUD when something lands in your pack or your account, and the stock line pulses. */
+function gainFx(text, kind = 'item') { const wrap = $('#wGain'); if (!wrap) return; const el = document.createElement('div'); el.className = `gain ${kind}`; el.textContent = text; wrap.appendChild(el); requestAnimationFrame(() => el.classList.add('in')); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 2200); const st = $(kind === 'cash' ? '#wCash' : '#wStock'); if (st) { st.classList.remove('pulse'); void st.offsetWidth; st.classList.add('pulse'); } audio.chime?.(); }
 function toast(msg, ok = false) { const el = $('#toast'); el.innerHTML = (ok ? '<span class="tick"></span>' : '') + msg; el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('show')); clearTimeout(toastT); const len = String(msg).replace(/<[^>]+>/g, '').length; toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.classList.add('hidden'), 350); }, Math.min(9000, 3200 + Math.max(0, len - 60) * 40)); } // a plaque stays up long enough to read
 const PLACES = [
   { id: 'spawn', name: 'Reactor building door', hint: 'Where you start', x: 3.0, z: 12.5, yaw: 0 },
@@ -3439,7 +3441,7 @@ function keypadPress(k) {
   const cfg = keypadCfg, len = cfg.code.length;
   if (k === 'c') { keypadBuf = ''; }
   else if (k === 'ok') {
-    if (keypadBuf === cfg.code) { walk.grant(cfg.key); saveSetting('inventory', [...walk.state.inventory]); toast(`<b>Keypad accepted</b> · ${cfg.ok}`, true); audio.click(); if (cfg.objective) objectives.complete(cfg.objective); const d = keypadDoor; closeKeypad(); d.target = 1; d.tOpen = performance.now(); audio.door(d.kind, d.center, true); return; }
+    if (keypadBuf === cfg.code) { walk.grant(cfg.key); saveSetting('inventory', [...walk.state.inventory]); toast(`<b>Keypad accepted</b> · ${cfg.ok}`, true); audio.click(); gainFx(cfg.key === 'vault' ? 'Vault open' : 'Door code', 'item'); if (cfg.objective) objectives.complete(cfg.objective); const d = keypadDoor; closeKeypad(); d.target = 1; d.tOpen = performance.now(); audio.door(d.kind, d.center, true); return; }
     $('#kpMsg').textContent = cfg.wrong; $('#keypad .kpBox').classList.remove('shake'); void $('#keypad .kpBox').offsetWidth; $('#keypad .kpBox').classList.add('shake'); keypadBuf = ''; audio.click();
   }
   else if (/^[0-9]$/.test(k) && keypadBuf.length < len) { keypadBuf += k; audio.click(); }
@@ -3495,8 +3497,8 @@ function toggleMap() {
   else siteMap.show(false);
 }
 $('#wMapBtn').addEventListener('click', () => toggleMap());
-secrets.bind({ walk, walkLights, toast, audio, objectives, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), stockEl: $('#wStock'), stock: SETTINGS.stock });
-quests.bind({ walk, camera, toast, audio, objectives, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), cashEl: $('#wCash'), buzzEl: $('#wBuzz'), saved: { cash: SETTINGS.cash, posts: SETTINGS.posts, hits: SETTINGS.hits, drinks: SETTINGS.drinks } });
+secrets.bind({ walk, walkLights, toast, audio, objectives, gain: gainFx, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), stockEl: $('#wStock'), stock: SETTINGS.stock });
+quests.bind({ walk, camera, toast, audio, objectives, gain: gainFx, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), cashEl: $('#wCash'), buzzEl: $('#wBuzz'), saved: { cash: SETTINGS.cash, posts: SETTINGS.posts, hits: SETTINGS.hits, drinks: SETTINGS.drinks, visited: SETTINGS.visited, placesOpen: SETTINGS.placesOpen } });
 function travelTo(place) {
   if (!walk.active) return;
   if (walk.state.vehicle) walk.exitVehicle();
