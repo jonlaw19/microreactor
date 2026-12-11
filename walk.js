@@ -515,10 +515,12 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
         const head = _c.set(S.pos.x, S.pos.y + 1.45, S.pos.z);
         let dist = S.camDist;
         // pull the camera in until it is clear of colliders and above the floor
-        const clearBoom = (d) => { for (let k = 1; k <= 4; k++) { const f = k / 4; _t.copy(head).addScaledVector(back, d * f); _t.x += _r.x * 0.45 * f; _t.z += _r.z * 0.45 * f; if (pointBlocked(_t, k === 4 ? 0.22 : 0.12)) return false; } return _t.y > floorAt(_t.x, _t.z, _t.y + 2) + 0.3; };
+        // ten probes along the boom: a 0.2 m wall sits between four, and the camera used to pop out through it
+        const clearBoom = (d) => { for (let k = 1; k <= 10; k++) { const f = k / 10; _t.copy(head).addScaledVector(back, d * f); _t.x += _r.x * 0.45 * f; _t.z += _r.z * 0.45 * f; if (pointBlocked(_t, k === 10 ? 0.22 : 0.12)) return false; } return _t.y > floorAt(_t.x, _t.z, _t.y + 0.2) + 0.3; };
         for (let i = 0; i < 16; i++) { if (clearBoom(dist)) break; dist *= 0.84; }
         _t.copy(head).addScaledVector(back, dist); _t.x += _r.x * 0.45; _t.z += _r.z * 0.45;
-        if (_t.y < floorAt(_t.x, _t.z, _t.y + 2) + 0.3) _t.y = floorAt(_t.x, _t.z, _t.y + 2) + 0.3;
+        // the floor probe starts just above the camera: from 2 m up it used to find a ceiling slab and lift the camera into it
+        { const fy = floorAt(_t.x, _t.z, _t.y + 0.2) + 0.3; if (_t.y < fy) _t.y = fy; }
         camera.position.lerp(_t, Math.min(1, dt * 14));
         camera.lookAt(head.x + _r.x * 0.45, head.y + 0.1, head.z + _r.z * 0.45);
       }

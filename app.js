@@ -1359,7 +1359,8 @@ const movers = { car: null, walker: null, beacon: null, sock: null, cctv: null, 
     wallSeg('control', 'z', wz0, wz1, wx0, 0.25, 0, CH, [], panel);
     wallSeg('control', 'z', wz0, wz1, wx1, 0.25, 0, CH, [], panel);
     // glazing in the openings
-    win.forEach((w) => [wz0, wz1].forEach((z) => add('control', G.box(w.a1 - w.a0, w.y1 - w.y0, 0.04), glass, { x: CX, y: (w.y0 + w.y1) / 2, z, cast: false })));
+    // the panes get a thin collider too, so the third-person camera boom cannot slip out through the glass
+    win.forEach((w) => [wz0, wz1].forEach((z) => { add('control', G.box(w.a1 - w.a0, w.y1 - w.y0, 0.04), glass, { x: CX, y: (w.y0 + w.y1) / 2, z, cast: false }); if (z === wz1 && w.y0 < door.y1) { addBox(w.a0, door.a0, w.y0, w.y1, z - 0.06, z + 0.06); addBox(door.a1, w.a1, w.y0, w.y1, z - 0.06, z + 0.06); } else addBox(w.a0, w.a1, w.y0, w.y1, z - 0.06, z + 0.06); }));
     // mullions
     for (let x = CX - 6.4; x <= CX + 6.4 + 0.01; x += 1.6) [wz0, wz1].forEach((z) => win.forEach((w) => add('control', G.box(0.06, w.y1 - w.y0, 0.1), dark, { x, y: (w.y0 + w.y1) / 2, z, cast: false })));
     add('control', G.box(CW + 0.3, 0.5, CD + 0.3), dark, { x: CX, y: CH + 0.2, z: CZ, cast: false });                  // roof band
