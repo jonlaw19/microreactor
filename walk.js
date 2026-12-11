@@ -80,10 +80,12 @@ export function updateDoors(dt) {
 }
 
 // ------------------------------------------------------------------ controller
-export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit, onInteract, onStep, onDoor, onKey: onExtraKey, onVehicle, pickables, occluders = [], isTouch = false, hud, chute = null }) {
+export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit, onInteract, onStep, onDoor, onKey: onExtraKey, onVehicle, onSwim, pickables, occluders = [], isTouch = false, hud, chute = null, water = null }) {
+  // water: { x, z, rx, rz, y } an elliptical pond; deep enough and you swim
+  const inWater = (x, z) => !!water && Math.hypot((x - water.x) / water.rx, (z - water.z) / water.rz) < 1.3;
   const S = {
     active: false, first: false, pos: new THREE.Vector3(1, 0, 11), vy: 0, grounded: true, yaw: Math.PI, pitch: -0.08,
-    keys: new Set(), look: { dx: 0, dy: 0 }, joy: { x: 0, y: 0 }, run: false, moving: 0, phase: 0, bob: 0, camDist: 3.4,
+    keys: new Set(), look: { dx: 0, dy: 0 }, joy: { x: 0, y: 0 }, run: false, moving: 0, phase: 0, bob: 0, camDist: 3.4, swim: false,
     inside: false, prefFirst: { in: true, out: false }, // indoors defaults to your own eyes, outdoors to the figure
     lookT: 0, vehicle: null, inventory: new Set(),
     saved: null, reticle: null, lastPick: 0, jumpReq: false, headYaw: 0, frozen: false, lastStepSign: 1, ladder: null, ladderT: 0,
@@ -203,8 +205,10 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     const targetYaw = S.moving > 0.05 ? S.moveYaw : S.yaw + Math.PI;
     let d = targetYaw - rig.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     rig.root.rotation.y += d * Math.min(1, dt * 10);
-    S.phase += dt * (S.run ? 10.5 : 7.2) * S.moving;
+    S.phase += dt * (S.swim ? 3.2 + 3.5 * S.moving : (S.run ? 10.5 : 7.2) * S.moving);
     poseRig(rig, S.phase, Math.min(1, S.moving * 3), S.run);
+    // swimming: the body lies flat at the surface, arms stroke, legs kick
+    if (S.swim) { const p = S.phase; rig.root.rotation.x = 1.2; rig.root.position.y = S.pos.y + 0.62; rig.armL.rotation.x = -1.6 + Math.sin(p) * 1.3; rig.armR.rotation.x = -1.6 - Math.sin(p) * 1.3; rig.foreL.rotation.x = rig.foreR.rotation.x = -0.6; rig.thighL.rotation.x = Math.sin(p * 2) * 0.35; rig.thighR.rotation.x = -Math.sin(p * 2) * 0.35; rig.shinL.rotation.x = rig.shinR.rotation.x = 0.25; } else rig.root.rotation.x = 0;
     if (S.ladder) { const p = S.phase; rig.thighL.rotation.x = -0.9 + Math.sin(p) * 0.5; rig.thighR.rotation.x = -0.9 - Math.sin(p) * 0.5; rig.shinL.rotation.x = 0.9; rig.shinR.rotation.x = 0.9; rig.armL.rotation.x = -2.6 - Math.sin(p) * 0.3; rig.armR.rotation.x = -2.6 + Math.sin(p) * 0.3; rig.foreL.rotation.x = rig.foreR.rotation.x = -0.4; }
     else if (!S.grounded) { rig.thighL.rotation.x = -0.4; rig.thighR.rotation.x = 0.25; rig.shinL.rotation.x = 0.9; rig.shinR.rotation.x = 0.5; }
     rig.head.rotation.y = THREE.MathUtils.clamp(Math.atan2(Math.sin(S.yaw + Math.PI - rig.root.rotation.y), Math.cos(S.yaw + Math.PI - rig.root.rotation.y)), -0.9, 0.9);
@@ -250,6 +254,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     camera.position.copy(_c); camera.up.copy(_su); camera.lookAt(_t); camera.up.set(0, 1, 0); camera.updateMatrixWorld();
   }
   function vehicleBlocked(v, x, z, yaw) {
+    if (water && Math.hypot((x - water.x) / water.rx, (z - water.z) / water.rz) < 1.2) return true; // trucks stay out of the pond
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx; const hl = v.length / 2, hw = v.width / 2;
     for (const [a, b] of [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [hl, 0], [-hl, 0]]) { _vc.set(x + fx * a + rx * b, v.y + 0.6, z + fz * a + rz * b); if (pointBlocked(_vc, 0.1)) return true; }
     return false;
@@ -487,7 +492,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
         else if (S.jumpReq) { S.jumpReq = false; S.ladder = null; S.pos.x += L.nx * 0.5; S.pos.z += L.nz * 0.5; S.vy = 1.0; }
         S.jumpReq = false;
       } else {
-      const speed = (S.run ? PLAYER.run : PLAYER.walk) * mlen;
+      const speed = (S.run ? PLAYER.run : PLAYER.walk) * mlen * (S.swim ? 0.62 : 1);
       const feet = S.pos.y;
       const nx = S.pos.x + _mv.x * speed * dt, nz = S.pos.z + _mv.z * speed * dt;
       _t.set(nx, feet, nz);
@@ -495,13 +500,18 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
       S.pos.x = _t.x; S.pos.z = _t.z;
       // vertical
       const fl = floorAt(S.pos.x, S.pos.z, feet);
-      if (S.jumpReq) { S.vy = PLAYER.jump; S.grounded = false; S.jumpReq = false; }
-      if (S.grounded && S.pos.y <= fl + 0.02 && S.vy <= 0) { S.pos.y = fl; S.vy = 0; }
+      // deep water: float at the surface, no jumping, slower
+      const swim = water && inWater(S.pos.x, S.pos.z) && water.y - fl > 1.15;
+      if (swim !== S.swim) { S.swim = swim; onSwim?.(swim); }
+      if (swim) { S.pos.y = water.y - 0.9; S.vy = 0; S.grounded = true; S.jumpReq = false; }
+      else if (S.jumpReq) { S.vy = PLAYER.jump; S.grounded = false; S.jumpReq = false; }
+      if (swim) { /* held at the surface */ }
+      else if (S.grounded && S.pos.y <= fl + 0.02 && S.vy <= 0) { S.pos.y = fl; S.vy = 0; }
       else {
         S.vy -= 9.81 * dt; S.pos.y += S.vy * dt;
         if (S.pos.y <= fl) { S.pos.y = fl; S.vy = 0; S.grounded = true; } else S.grounded = false;
       }
-      if (S.grounded && S.pos.y > fl + 0.02) { S.pos.y -= Math.min(S.pos.y - fl, 6 * dt); if (S.pos.y - fl > 0.6) S.grounded = false; }
+      if (!swim && S.grounded && S.pos.y > fl + 0.02) { S.pos.y -= Math.min(S.pos.y - fl, 6 * dt); if (S.pos.y - fl > 0.6) S.grounded = false; }
       if (S.pos.y < (isUnderground(S.pos.x, S.pos.z) ? -40 : -3)) { S.pos.set(1, 0, 11); S.vy = 0; } // fell out of the world
       }
       // doors you opened close behind you

@@ -206,6 +206,7 @@ export function createQuests(ctx) {
     { id: 'viral', name: 'Go viral on Y with a photo', secret: true },
     { id: 'roofdrop', name: 'Parachute onto the data hall roof', secret: true },
     { id: 'lookboth', name: 'Cross the highway on foot', secret: true },
+    { id: 'swim', name: 'Swim in the pond', secret: true },
   ];
 
   // ---------------------------------------------------------------- the reticle: labels and E

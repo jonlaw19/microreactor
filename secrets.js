@@ -262,6 +262,8 @@ export function createSecrets(ctx) {
       solid(G.box(1.0, 1.0, 0.6), dark, { x: ST2.x1 - 1.2, y: ST2.y0 + ST2.h - 0.9, z: ST2.z1 - 0.8 }); solid(G.cyl(0.36, 0.05, 16), steelGrey, { x: ST2.x1 - 1.2, y: ST2.y0 + ST2.h - 0.9, z: ST2.z1 - 1.12, rx: Math.PI / 2 });
       cart(224.5, ST2.z0 + 2.2, 0, true, sy);
       solid(G.box(4.5, 0.02, 3.0), new THREE.MeshPhysicalMaterial({ color: 0x0c1014, metalness: 0.6, roughness: 0.05 }), { x: 228.5, y: sy + 0.02, z: ST2.z1 - 3.2 });
+      // the ground is cut away over the decline (app.js TERRAIN_HOLES); these slabs fill the cut cells beside the tunnel and cap it once it is under the surface
+      { const turf = mat(withSet(TX.grass, 3, 9, { color: 0x6f7d3e, metalness: 0, normalScale: 0.35 })); solid(G.box(2.4, 0.5, 28), turf, { x: 221.1, y: -0.25, z: 170 }); solid(G.box(2.4, 0.5, 28), turf, { x: 227.9, y: -0.25, z: 170 }); solid(G.box(4.6, 0.4, 15.6), turf, { x: 224.5, y: -0.21, z: 176.2 }); solid(G.box(8, 0.5, 2), turf, { x: 224, y: -0.25, z: 183 }); }
       // the sign at the top of the decline
       plaque(DX1 + 1.4, 1.75, CH.z1 - 0.32, Math.PI, 'Decline · Level 2', ['Eight metres down. Grade one in three.', 'The deep stope holds the rich faces.', 'Hard hats. Mind the handrail.', 'Ventilation runs when the lamps are lit.'], 1.1);
       HARD.push([ST2.x0, ST2.x1, DZ0, ST2.z1]);

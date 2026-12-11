@@ -555,7 +555,8 @@ function vnoise(x, z) { // 2-octave value noise
 }
 const sstep = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const POND = { x: -48, z: -26, rx: 17, rz: 11 };
-let pondWater = null;
+const TERRAIN_HOLES = [[220, 228, 156, 184]]; // cell-aligned (4 m): the ground over the mine's decline
+let pondWater = null, ripple = null;
 const windMats = [], uvScaleMats = [], wetMats = [], grassTufts = [], detailMats = [], HALOS = [], postPatch = [];
 /** Warm fixture material. Brighter than 1.0 so bloom and AgX keep it reading as a light source. */
 const LIT_HEX = 0xffe6bf;
@@ -571,17 +572,21 @@ function terrainY(x, z) {
   let y = (vnoise(x, z) * 2 - 1) * 2.6 * outside;
   const pd = Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz);
   const pond = 1 - sstep(0.75, 1.35, pd);
-  return y * (1 - pond) - 0.6 * pond;
+  return y * (1 - pond) - 2.2 * pond; // the pond is 2.2 m deep in the middle: deep enough to swim
 }
 { const tg = new THREE.PlaneGeometry(640, 640, 160, 160); tg.rotateX(-Math.PI / 2); const pos = tg.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)));
+  // holes: the ground is cut away where a tunnel dips below it, so you can see down the decline from its top
+  { const idx = tg.getIndex(); const keep = []; for (let i = 0; i < idx.count; i += 3) { const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2); const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3; if (!TERRAIN_HOLES.some(([x0, x1, z0, z1]) => cx > x0 && cx < x1 && cz > z0 && cz < z1)) keep.push(a, b, c); } tg.setIndex(keep); }
   tg.computeVertexNormals();
   const ground = new THREE.Mesh(tg, groundMat); ground.receiveShadow = true; ground.layers.enable(1); scene.add(ground); }
 // pond water
-{ const wg = new THREE.CircleGeometry(1, 64); wg.scale(POND.rx * 0.92, POND.rz * 0.92, 1);
+{ const wg = new THREE.CircleGeometry(1, 64); wg.scale(POND.rx * 1.3, POND.rz * 1.3, 1); // out to the shore line, where the bank rises through the surface
   const wn = TX.water.clone(); wn.repeat.set(14, 9); wn.needsUpdate = true; const wn2 = TX.water.clone(); wn2.repeat.set(9, 14); wn2.needsUpdate = true;
   const water = new THREE.Mesh(wg, new THREE.MeshPhysicalMaterial({ color: 0x0b1118, metalness: 0.85, roughness: 0.08, envMapIntensity: 1.6, transparent: true, opacity: 0.92, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35) }));
-  water.rotation.x = -Math.PI / 2; water.position.set(POND.x, -0.12, POND.z); scene.add(water); pondWater = { water, wn }; }
+  water.rotation.x = -Math.PI / 2; water.position.set(POND.x, -0.12, POND.z); scene.add(water); pondWater = { water, wn };
+  // a ripple ring that follows a swimmer
+  ripple = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 40), new THREE.MeshBasicMaterial({ color: 0xdfeaf0, transparent: true, opacity: 0.35, depthWrite: false })); ripple.rotation.x = -Math.PI / 2; ripple.visible = false; ripple.renderOrder = 2; scene.add(ripple); }
 // grass tufts: crossed alpha-tested cards, dense outside the fence, sparse on the site lawn, never on pavement
 { const n = DETAIL === 2 ? 3200 : 1000;
   const a = new THREE.PlaneGeometry(0.8, 0.55), b = new THREE.PlaneGeometry(0.8, 0.55); b.rotateY(Math.PI / 2); const geo = BGU.mergeGeometries([a, b], false); geo.translate(0, 0.26, 0);
@@ -1576,7 +1581,7 @@ const movers = { car: null, walker: null, beacon: null, sock: null, cctv: null, 
   [[-6, 16.5], [30, -46], [36, -46], [-8, -38], [-14, -46], [52, -70], [60, -70]].forEach((p) => TREE_SPOTS.oak.push(p));
   // reeds around the pond
   { const reed = new THREE.MeshStandardMaterial({ color: 0x3f4a2a, roughness: 1 }); const n = 90, im = new THREE.InstancedMesh(G.cyl(0.05, 1.2, 5, 0.02), reed, n);
-    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = 0.95 + Math.random() * 0.12; const x = POND.x + Math.cos(a) * POND.rx * r, z = POND.z + Math.sin(a) * POND.rz * r; const m = new THREE.Matrix4(); m.compose(new THREE.Vector3(x, terrainY(x, z) + 0.5, z), new THREE.Quaternion(), new THREE.Vector3(1, 0.8 + Math.random() * 0.6, 1)); im.setMatrixAt(i, m); } scene.add(im); }
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = 1.14 + Math.random() * 0.16; const x = POND.x + Math.cos(a) * POND.rx * r, z = POND.z + Math.sin(a) * POND.rz * r; const m = new THREE.Matrix4(); m.compose(new THREE.Vector3(x, terrainY(x, z) + 0.5, z), new THREE.Quaternion(), new THREE.Vector3(1, 0.8 + Math.random() * 0.6, 1)); im.setMatrixAt(i, m); } scene.add(im); }
 
   // --- Grid tie: lattice towers from the switchyard dead-end eastward to the horizon
   const towers = [[26, -15.5, 22], [52, -36, 24], [84, -72, 25], [124, -84, 26], [168, -92, 27], [216, -98, 28], [268, -104, 28]];
@@ -3322,7 +3327,8 @@ const chute = (() => {
   const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)), new THREE.LineBasicMaterial({ color: 0x6a6660 })); g.add(lines);
   scene.add(g); return { group: g, canopy, lines };
 })();
-const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, occluders, isTouch, hud, chute,
+const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, occluders, isTouch, hud, chute, water: { ...POND, y: -0.12 },
+  onSwim(on) { if (on) { audio.splash?.(); if (objectives.complete('swim')) toast('<b>Swimming</b> · the pond is two metres deep in the middle. The duck does not mind.', true); } else audio.splash?.(0.5); if (ripple) ripple.visible = on; },
   onEnter() {
     walkSaved = { pos: camera.position.clone(), tgt: controls.target.clone(), cut: cutTarget, explode: explodeTarget, solid: $('#solidBuilding').checked, labels: labelsOn, roof: dcRoof[0]?.visible ?? true, fov: camera.fov };
     camTween = null; controls.enabled = false; controls.autoRotate = false; stopTour(); stopStartup(); clearTimeout(idleT); walk.state.camDist = portrait ? 4.6 : 3.4;
@@ -3817,6 +3823,7 @@ function animate() {
   if (outskirts.cars && (now - carT > 40)) { carT = now; const { im, heads, tails, states } = outskirts.cars; states.forEach((st, i) => { st.z += st.dir * st.v * dt * 1.0; if (st.z > 335) st.z = -335; if (st.z < -335) st.z = 335; _rq.setFromAxisAngle(_up, st.dir > 0 ? -Math.PI / 2 : Math.PI / 2); _rm.compose(_rp.set(st.lane, terrainY(st.lane, st.z) + 0.03, st.z), _rq, _one); im.setMatrixAt(i, _rm); heads.setMatrixAt(i, _rm); tails.setMatrixAt(i, _rm); }); im.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true; }
   clouds.forEach((c) => { c.position.x += c.userData.v * dt * (0.4 + 2.2 * weather.wind); if (c.position.x > 330) c.position.x = -330; });
   if (pondWater) { pondWater.wn.offset.set(t * 0.012, t * 0.007); }
+  if (ripple && ripple.visible && walk.active) { const k = 1 + ((t * 1.6) % 1) * 1.6; ripple.position.set(walk.state.pos.x, -0.1, walk.state.pos.z); ripple.scale.setScalar(k); ripple.material.opacity = 0.4 * (1 - ((t * 1.6) % 1)); }
   windUniforms.uTime.value = t;
   // server LEDs flicker
   if (now - ledT > 220) { ledT = now; ledStrips.forEach(({ im, palette }) => { for (let k = 0; k < 24; k++) { const i = Math.floor(Math.random() * im.count); im.setColorAt(i, palette[Math.floor(Math.random() * palette.length)]); } im.instanceColor.needsUpdate = true; }); }
@@ -3851,4 +3858,4 @@ requestAnimationFrame(() => requestAnimationFrame(() => { ui.loading.classList.a
 let introAutoT = null;
 $('#enterAlt')?.addEventListener('click', () => clearTimeout(introAutoT)); $('#enterBtn')?.addEventListener('click', () => clearTimeout(introAutoT));
 if (texPending.length) setTimeout(() => { try { texPending.forEach(([key, set]) => TXG.writeTextureCache(texCache.db, key, TXG.serializeSet(set))); } catch (e) { /* ignore */ } }, 600);
-window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, startLesson, stopLesson, lesson: () => lesson, LESSON, dbg: () => ({ introAfter: !!introAfter, entered, cine: cine.active, tour: !!tour, startup: !!startup }), poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, quests, THREE };
+window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, startLesson, stopLesson, lesson: () => lesson, LESSON, dbg: () => ({ introAfter: !!introAfter, entered, cine: cine.active, tour: !!tour, startup: !!startup }), poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, quests, rig, ripple: () => ripple, THREE };
