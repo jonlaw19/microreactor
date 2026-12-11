@@ -13,9 +13,9 @@ export function createSecrets(ctx) {
   const rad = THREE.MathUtils.degToRad;
 
   // ---------------------------------------------------------------- materials (shared, so pieces merge)
-  const rock = mat(withSet(TX.concrete, 3, 3, { color: 0x4f4439, metalness: 0, normalScale: 1.4 }));
-  const hillRock = mat(withSet(TX.concrete, 1, 1, { color: 0x55493d, metalness: 0, normalScale: 1.4 }));
-  const rockDark = mat(withSet(TX.concrete, 2, 2, { color: 0x2e2822, metalness: 0, normalScale: 1.2 }));
+  const rock = mat(withSet(TX.concrete, 3, 3, { color: 0x6b5d4f, metalness: 0, normalScale: 0.7 }));
+  const hillRock = mat(withSet(TX.concrete, 1, 1, { color: 0x5c5044, metalness: 0, normalScale: 0.9 }));
+  const rockDark = mat(withSet(TX.concrete, 2, 2, { color: 0x3a332c, metalness: 0, normalScale: 0.7 }));
   const dirt = mat(withSet(TX.concrete, 6, 6, { color: 0x6e5a44, metalness: 0, normalScale: 0.9 }));
   const timber = mat(withSet(TX.paint, 1, 4, { color: 0x6b4a2c, metalness: 0, normalScale: 0.6 }));
   const plank = mat(withSet(TX.paint, 4, 1, { color: 0x7c5a38, metalness: 0, normalScale: 0.5 }));
@@ -183,21 +183,28 @@ export function createSecrets(ctx) {
     mound(cx, cz, R, Hm, hillRock, Math.PI, 0.13, 3.2, 7.5);
     // the drift: floor, walls, a thick rock roof that also closes the slot in the hill
     const zl = tz - w / 2, zr = tz + w / 2;
+    const xf = x1 - 3.0; // the last three metres flare out, so the chamber reads as a room from the drift
     solid(G.box(x1 - x0 + 0.6, 0.12, w + 1), rockDark, { x: (x0 + x1) / 2, y: 0.06, z: tz }); addSurf(x0 - 0.3, x1 + 0.3, zl - 0.5, zr + 0.5, 0.12);
-    solid(G.box(x1 - x0, h + 0.6, 0.6), rock, { x: (x0 + x1) / 2, y: h / 2 - 0.2, z: zl - 0.3 }); addBox(x0, x1, 0, h + 0.4, zl - 0.6, zl);
-    solid(G.box(x1 - x0, h + 0.6, 0.6), rock, { x: (x0 + x1) / 2, y: h / 2 - 0.2, z: zr + 0.3 }); addBox(x0, x1, 0, h + 0.4, zr, zr + 0.6);
-    solid(G.box(x1 - x0 + 0.6, 1.3, w + 1.2), rock, { x: (x0 + x1) / 2, y: h + 0.65, z: tz });
-    // the ore chamber at the end
+    solid(G.box(3.8, 0.12, 8.0), rockDark, { x: x1 - 1.5, y: 0.06, z: tz }); addSurf(x1 - 3.4, x1 + 0.4, tz - 4.0, tz + 4.0, 0.12);
+    solid(G.box(xf - x0, h + 0.6, 0.6), rock, { x: (x0 + xf) / 2, y: h / 2 - 0.2, z: zl - 0.3 }); addBox(x0, xf, 0, h + 0.4, zl - 0.6, zl);
+    solid(G.box(xf - x0, h + 0.6, 0.6), rock, { x: (x0 + xf) / 2, y: h / 2 - 0.2, z: zr + 0.3 }); addBox(x0, xf, 0, h + 0.4, zr, zr + 0.6);
+    [[zl, -1], [zr, 1]].forEach(([zw, sgn]) => { // flared cheeks from the drift wall to the chamber mouth
+      const dz = 1.9, L = Math.hypot(x1 - xf, dz), ang = Math.atan2(-sgn * dz, x1 - xf);
+      solid(G.box(L + 0.4, h + 0.6, 0.6), rock, { x: (xf + x1) / 2, y: h / 2 - 0.2, z: zw + sgn * (0.3 + dz / 2), ry: ang });
+      for (let k = 0; k < 4; k++) { const xa = xf + (x1 - xf) * k / 4, xb = xf + (x1 - xf) * (k + 1) / 4, za = zw + sgn * dz * k / 4, zb = zw + sgn * dz * (k + 1) / 4; addBox(xa, xb, 0, h + 0.4, Math.min(za, zb) + (sgn < 0 ? -0.6 : 0), Math.max(za, zb) + (sgn > 0 ? 0.6 : 0)); } });
+    solid(G.box(xf - x0 + 0.6, 1.3, w + 1.2), rock, { x: (x0 + xf) / 2, y: h + 0.65, z: tz });
+    solid(G.box(x1 - xf + 0.8, 1.3, w + 5.2), rock, { x: (xf + x1) / 2, y: h + 0.65, z: tz });
+    // the ore chamber at the end, with a mouth as wide as the flare
     const CH = { x0: x1, x1: 225.5, z0: 147.5, z1: 156.5, h: 4.1 };
-    room(CH.x0, CH.x1, CH.z0, CH.z1, 0, CH.h, rock, rockDark, rock, [{ wall: 'w', a0: zl, a1: zr, y1: h }], 0.6);
+    room(CH.x0, CH.x1, CH.z0, CH.z1, 0, CH.h, rock, rockDark, rock, [{ wall: 'w', a0: zl - 1.9, a1: zr + 1.9, y1: h }], 0.6);
     // timber sets every 3 m, caged lamps on every other cap
-    for (let x = x0 + 1.2; x < x1; x += 3) {
+    for (let x = x0 + 1.2; x < xf; x += 3) {
       [zl + 0.25, zr - 0.25].forEach((z) => { solid(G.box(0.22, h - 0.1, 0.22), timber, { x, y: (h - 0.1) / 2 + 0.12, z }); addBox(x - 0.11, x + 0.11, 0, h, z - 0.11, z + 0.11); });
       solid(G.box(0.26, 0.24, w), timber, { x, y: h - 0.08, z: tz });
       if (Math.round((x - x0 - 1.2) / 3) % 2 === 0) lampBox(x, h - 0.28, tz, 1.3, 0xffd9a4);
     }
-    lampBox(220, CH.h - 0.2, 150, 1.4); lampBox(220, CH.h - 0.2, 154, 1.4);
-    light(220, 2.6, 152, 0xcfff6a, 5, 13); light(204, 2.9, tz, 0xffd9a4, 4, 11);
+    lampBox(220, CH.h - 0.2, 150, 1.4); lampBox(220, CH.h - 0.2, 154, 1.4); lampBox(CH.x1 - 0.5, CH.h - 0.6, tz, 1.4);
+    light(221, 2.8, 152, 0xcfff6a, 12, 16); light(205, 2.9, tz, 0xffd9a4, 8, 14);
     // rails: two bars and sleepers from the yard to the chamber
     const sleepers = []; for (let x = 186; x < 224; x += 0.8) sleepers.push(new THREE.Matrix4().makeTranslation(x, 0.16, tz));
     { const im = new THREE.InstancedMesh(G.box(0.22, 0.08, 1.4), timber, sleepers.length); sleepers.forEach((m, i) => im.setMatrixAt(i, m)); im.receiveShadow = true; scene.add(im); }
@@ -221,7 +228,7 @@ export function createSecrets(ctx) {
     };
     node(199, 1.6, zr - 0.1, Math.PI, true, 4);
     node(206, 1.5, zl + 0.1, 0); node(211.5, 1.9, zr - 0.1, Math.PI);
-    node(218, 1.4, CH.z0 + 0.25, 0); node(222.5, 2.2, CH.z0 + 0.25, 0); node(225.2, 1.6, 151, -Math.PI / 2); node(225.2, 2.4, 154.5, -Math.PI / 2); node(221, 1.3, CH.z1 - 0.25, Math.PI); node(217, 2.5, CH.z1 - 0.25, Math.PI);
+    node(218, 1.4, CH.z0 + 0.25, 0); node(222.5, 2.2, CH.z0 + 0.25, 0); node(CH.x1 - 0.3, 1.7, 152.4, -Math.PI / 2); node(CH.x1 - 0.3, 2.5, 154.6, -Math.PI / 2); node(221, 1.3, CH.z1 - 0.25, Math.PI); node(217, 2.5, CH.z1 - 0.25, Math.PI);
     // portal frame, claim sign, tool shed with the pickaxe, spoil heap, barrel, ore bin
     [zl - 0.55, zr + 0.55].forEach((z) => solid(G.box(0.45, h + 0.5, 0.45), timber, { x: x0 - 0.2, y: (h + 0.5) / 2, z }));
     solid(G.box(0.5, 0.5, w + 2.2), timber, { x: x0 - 0.2, y: h + 0.45, z: tz });

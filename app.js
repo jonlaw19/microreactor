@@ -613,8 +613,9 @@ const clouds = [];
   for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(110, 55), new THREE.MeshBasicMaterial({ map: texCloud, color: 0x4a4650, transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
     const a = Math.random() * Math.PI * 2, r = 170 + Math.random() * 120; m.position.set(Math.cos(a) * r, 55 + Math.random() * 35, Math.sin(a) * r); m.lookAt(0, 30, 0); m.userData.v = 0.25 + Math.random() * 0.3; const tw = Math.max(0, m.position.clone().setY(0).normalize().dot(new THREE.Vector3(SUN_POS.x, 0, SUN_POS.z).normalize())); m.material.color.lerp(new THREE.Color(0x9a6a4a), tw * tw); scene.add(m); clouds.push(m); } }
 // distant hills: displaced ring, silhouetted against the horizon glow
-{ const hg = new THREE.CylinderGeometry(260, 260, 1, 160, 1, true); const pos = hg.attributes.position;
-  for (let i = 0; i < pos.count; i++) { if (pos.getY(i) > 0) { const a = Math.atan2(pos.getZ(i), pos.getX(i)); pos.setY(i, 6 + 9 * Math.abs(Math.sin(a * 3.1 + 0.4)) + 7 * Math.abs(Math.sin(a * 7.3 + 2.1)) + 4 * Math.sin(a * 13.7)); } else pos.setY(i, -2); }
+// the ring sits at 300 m: the mine in the south-east reaches 272 m, and a ring at 260 m once cut through its drift as a black wall
+{ const hg = new THREE.CylinderGeometry(300, 300, 1, 160, 1, true); const pos = hg.attributes.position;
+  for (let i = 0; i < pos.count; i++) { if (pos.getY(i) > 0) { const a = Math.atan2(pos.getZ(i), pos.getX(i)); pos.setY(i, 1.15 * (6 + 9 * Math.abs(Math.sin(a * 3.1 + 0.4)) + 7 * Math.abs(Math.sin(a * 7.3 + 2.1)) + 4 * Math.sin(a * 13.7))); } else pos.setY(i, -2); }
   hg.computeVertexNormals();
   scene.add(new THREE.Mesh(hg, new THREE.MeshBasicMaterial({ color: 0x110d09, side: THREE.BackSide, fog: true }))); }
 // plant slab extended to the campus
