@@ -3600,7 +3600,12 @@ function updateSpeech(now) {
 let lampOn = true;
 // where you were: leaving walk mode (or the page) remembers the spot, and the next plain Walk drops you back there
 function walkPosSave() { if (!walk.active) return; store.saveCars(); const S = walk.state; if (S.chute || (S.vehicle && S.vehicle.type === 'plane' && S.vehicle.airborne)) return; saveSetting('walkPos', { x: +S.pos.x.toFixed(2), y: +S.pos.y.toFixed(2), z: +S.pos.z.toFixed(2), yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3) }); }
-function enterWalk(spawn) { deselect(); const w = SETTINGS.walkPos; walk.enter(spawn || (w && Number.isFinite(w.x) && Number.isFinite(w.z) ? { x: w.x, y: w.y || 0, z: w.z, yaw: w.yaw, pitch: w.pitch } : WALK_SPAWN)); }
+function enterWalk(spawn) {
+  deselect(); const w = SETTINGS.walkPos;
+  let at = spawn || (w && Number.isFinite(w.x) && Number.isFinite(w.z) ? { x: w.x, y: w.y || 0, z: w.z, yaw: w.yaw, pitch: w.pitch } : WALK_SPAWN);
+  if (!spawn) for (const k of VMARKS) { const v = k.v; if (Math.hypot(v.x - at.x, v.z - at.z) < 2.6) { const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw); at = { ...at, x: v.x + rx * 2.8, z: v.z + rz * 2.8 }; break; } } // you left in a car: step out beside it, not onto its roof
+  walk.enter(at);
+}
 function exitWalk() { walkPosSave(); walk.exit(); if (movers.plane?.airborne) parkAircraft(); }
 addEventListener('pagehide', walkPosSave); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') walkPosSave(); });
 $('#btnWalk').addEventListener('click', () => (walk.active ? exitWalk() : enterWalk()));
