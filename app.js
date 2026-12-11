@@ -1325,7 +1325,7 @@ const TREE_SPOTS = { oak: [], juniper: [], mesquite: [] };
     const segs = [[FX0, FZ0, FX1, FZ0], [FX0, FZ1, FX1, FZ1], [FX0, FZ0, FX0, FZ1], [FX1, FZ0, FX1, 13.0], [FX1, 19.0, FX1, FZ1]];
     segs.forEach(([x0, z0, x1, z1]) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 3)); for (let i = 0; i <= n; i++) { const t = i / n; postMats.push(new THREE.Matrix4().makeTranslation(x0 + (x1 - x0) * t, 1.25, z0 + (z1 - z0) * t)); }
       scenery(G.box(len, 0.05, 0.05), postMat, { x: (x0 + x1) / 2, y: 2.45, z: (z0 + z1) / 2, ry: Math.atan2(-(z1 - z0), x1 - x0), cast: false });
-      addBox(Math.min(x0, x1) - 0.04, Math.max(x0, x1) + 0.04, 0, 2.5, Math.min(z0, z1) - 0.04, Math.max(z0, z1) + 0.04);
+      addBox(Math.min(x0, x1) - 0.04, Math.max(x0, x1) + 0.04, 0, 2.5, Math.min(z0, z1) - 0.04, Math.max(z0, z1) + 0.04, { climb: true });
       if (DETAIL === 2) scenery(new THREE.PlaneGeometry(len, 2.3), Object.assign(new THREE.MeshStandardMaterial({ map: tiled(texChainlink, len / 1.2, 2), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.5 }), { userData: { keepDouble: true } }), { x: (x0 + x1) / 2, y: 1.3, z: (z0 + z1) / 2, ry: Math.atan2(-(z1 - z0), x1 - x0), cast: false });
     });
     const posts = new THREE.InstancedMesh(G.cyl(0.04, 2.5, 8), postMat, postMats.length); postMats.forEach((m, i) => posts.setMatrixAt(i, m)); posts.castShadow = true; scene.add(posts);
@@ -1721,7 +1721,7 @@ const movers = { car: null, walker: null, beacon: null, sock: null, cctv: null, 
     const im = new THREE.InstancedMesh(G.cyl(0.035, 2.4, 8), M.steelPaint(0x9aa3ab), mats.length); mats.forEach((mm, i) => im.setMatrixAt(i, mm)); scene.add(im);
     scenery(G.box(len, 0.05, 0.05), M.steelPaint(0x9aa3ab), { x: (x0 + x1) / 2, y: 2.35, z: (z0 + z1) / 2, ry, cast: false });
     if (DETAIL === 2) scenery(new THREE.PlaneGeometry(len, 2.2), Object.assign(new THREE.MeshStandardMaterial({ map: tiled(texChainlink, len / 1.2, 2), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.5 }), { userData: { keepDouble: true } }), { x: (x0 + x1) / 2, y: 1.25, z: (z0 + z1) / 2, ry, cast: false });
-    addBox(Math.min(x0, x1) - 0.04, Math.max(x0, x1) + 0.04, 0, 2.4, Math.min(z0, z1) - 0.04, Math.max(z0, z1) + 0.04);
+    addBox(Math.min(x0, x1) - 0.04, Math.max(x0, x1) + 0.04, 0, 2.4, Math.min(z0, z1) - 0.04, Math.max(z0, z1) + 0.04, { climb: true });
   }
   function canopy(x, z, w, d, h, cols = 3) {
     const frame = M.steelPaint(0x4f5a66);
@@ -3286,7 +3286,7 @@ const _hl = new THREE.Vector3(), _crPos = new THREE.Vector3(40, 2, 9.6); let crT
 const hudEl = { root: $('#walkHud'), prompt: $('#wPrompt'), target: $('#wTarget'), reticle: $('#wReticle'), joy: $('#wJoy'), knob: $('#wKnob'), view: $('#wView'), keys: $('#wKeys') };
 // the key legend follows what you are doing: on foot, at the wheel, or at the stick
 const KEY_LEGEND = {
-  foot: [['W S', 'walk'], ['A D', 'turn'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'use'], ['V', 'view'], ['C', 'photo'], ['X', 'feed'], ['M', 'map'], ['L', 'lamp'], ['Esc', 'exit']],
+  foot: [['W S', 'walk'], ['A D', 'turn'], ['Shift', 'run'], ['Space', 'jump · climb'], ['E', 'use'], ['V', 'view'], ['C', 'photo'], ['X', 'feed'], ['M', 'map'], ['L', 'lamp'], ['Esc', 'exit']],
   pickup: [['W S', 'drive'], ['A D', 'steer'], ['V', 'cab'], ['H', 'horn'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
   plane: [['W S', 'throttle'], ['A D', 'bank'], ['Space ↑', 'climb'], ['↓', 'dive'], ['V', 'cockpit'], ['P', 'bail out'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
   chute: [['A D', 'steer'], ['W', 'speed'], ['S', 'flare'], ['M', 'map'], ['Esc', 'exit']],
@@ -3328,6 +3328,7 @@ const chute = (() => {
   scene.add(g); return { group: g, canopy, lines };
 })();
 const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, occluders, isTouch, hud, chute, water: { ...POND, y: -0.12 },
+  onMantle(on) { if (on) { audio.footstep(true); if (objectives.complete('fence')) toast('<b>Over the fence</b> · Space at any fence climbs it. The guard pretends not to see.', true); } },
   onSwim(on) { if (on) { audio.splash?.(); if (objectives.complete('swim')) toast('<b>Swimming</b> · the pond is two metres deep in the middle. The duck does not mind.', true); } else audio.splash?.(0.5); if (ripple) ripple.visible = on; },
   onEnter() {
     walkSaved = { pos: camera.position.clone(), tgt: controls.target.clone(), cut: cutTarget, explode: explodeTarget, solid: $('#solidBuilding').checked, labels: labelsOn, roof: dcRoof[0]?.visible ?? true, fov: camera.fov };

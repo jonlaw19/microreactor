@@ -113,7 +113,9 @@ export function createSecrets(ctx) {
     g.setIndex(keep); g.computeVertexNormals();
     material.side = THREE.DoubleSide; material.userData.keepDouble = true; material.clippingPlanes = null;
     const m = new THREE.Mesh(g, material); m.position.set(cx, 0, cz); m.receiveShadow = true; m.castShadow = true; m.layers.enable(1); scene.add(m); occluders.push(m);
-    addRing(cx, cz, R * 0.9, R * 0.93, 0, Hm + 2, [gapAngle, gapHalf]);
+    // the shell is walkable: a surface that follows the same height, except in the entrance slot
+    const sf = addSurf(cx - size / 2, cx + size / 2, cz - size / 2, cz + size / 2, 0);
+    sf.y = (x, z) => { const dx = x - cx, dz = z - cz, r = Math.hypot(dx, dz); if (r > R) return -1e9; const a = Math.atan2(dz, dx), along = dx * ga + dz * gb, side = Math.abs(-dx * gb + dz * ga); if (along > R * 0.5 && side < slotHalf + 0.4) return -1e9; const q = Math.max(0, 1 - (r / R) * (r / R)); const rough = 1 + 0.08 * Math.sin(a * 5 + r * 0.6) + 0.06 * Math.sin(a * 9 - r * 0.9) + 0.05 * Math.sin(r * 2.1 + a); return Hm * Math.pow(q, 1.4) * rough + 0.03; };
     return m;
   }
   /** A dirt track that follows the ground between waypoints. */
@@ -215,7 +217,16 @@ export function createSecrets(ctx) {
       [[-0.5, -0.48], [0.5, -0.48], [-0.5, 0.48], [0.5, 0.48]].forEach(([dx, dz]) => solid(G.cyl(0.16, 0.08, 14), dark, { parent: g, x: dx, y: 0.16, z: dz, rx: Math.PI / 2 }));
       if (full) solid(G.box(1.3, 0.3, 0.8), rockDark, { parent: g, y: 1.1 });
       const bx = Math.abs(Math.cos(ry)) * 0.8 + Math.abs(Math.sin(ry)) * 0.55, bz = Math.abs(Math.sin(ry)) * 0.8 + Math.abs(Math.cos(ry)) * 0.55; addBox(x - bx, x + bx, 0, 1.3, z - bz, z + bz); };
-    cart(190, tz, 0, true); cart(222, 150.2, 0, false);
+    cart(222, 150.2, 0, false);
+    // the ore cart you can ride: from the yard into the chamber and back. Not merged, so it can move.
+    { const rc = new THREE.Group(); rc.position.set(189, 0.2, tz); scene.add(rc);
+      scenery(G.box(1.5, 0.7, 1.0), rust, { parent: rc, y: 0.65 }); scenery(G.box(1.6, 0.06, 1.1), rust, { parent: rc, y: 1.02 }); scenery(G.box(1.3, 0.3, 0.8), rockDark, { parent: rc, y: 1.1, cast: false });
+      const wheels = [[-0.5, -0.48], [0.5, -0.48], [-0.5, 0.48], [0.5, 0.48]].map(([dx, dz]) => scenery(G.cyl(0.16, 0.08, 14), dark, { parent: rc, x: dx, y: 0.16, z: dz, rx: Math.PI / 2 }));
+      rc.traverse((o) => { if (o.isMesh) { o.userData.use = 'cart'; o.userData.useDist = 3.6; o.userData.name = 'Ore cart'; o.userData.keepShadow = true; } });
+      S.cart = { group: rc, wheels, box: addBox(188.2, 189.8, 0, 1.3, tz - 0.55, tz + 0.55), at: 'yard', x0: 189, x1: 219.5, z: tz };
+    }
+    // a cairn on the summit of the mound, for the view
+    { const top = Hm + 0.03; [[0.55, 0], [0.45, 0.42], [0.36, 0.78], [0.28, 1.06], [0.18, 1.28]].forEach(([r, y], i) => solid(G.sphere(r, 8), hillRock, { x: cx + (i % 2) * 0.06, y: top + y - 0.1, z: cz, ry: i })); addCyl(cx, cz, 0.55, top - 0.2, top + 1.5); }
     // ore faces: glowing nodules on the chamber walls and two along the drift, plus one worked-out face by the portal
     const node = (x, y, z, ry, dead = false, n = 6) => {
       const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
@@ -551,6 +562,7 @@ export function createSecrets(ctx) {
     { id: 'bunker', name: 'Find the old pool reactor in the bunker', secret: true, test: (p) => p.x > BK.hall.x0 && p.x < BK.hall.x1 && p.z > BK.hall.z0 && p.z < BK.hall.z1 },
     { id: 'vault', name: 'Open the vault and take the sample', secret: true },
     { id: 'deep', name: 'Reach the deep stope below the mine', secret: true, test: (p) => !!S.deep && p.y < S.deep.y + 3 && p.x > S.deep.x0 && p.x < S.deep.x1 && p.z > S.deep.z0 && p.z < S.deep.z1 },
+    { id: 'cartride', name: 'Ride the ore cart into the mine', secret: true },
   ];
   const VAULT_KEYPAD = { code: '92', title: 'Vault · keypad', hint: 'Two digits. Count the protons in the element the vault holds.', wrong: 'Not that one. The claim sign and the vault log both say it.', key: 'vault', objective: null, ok: 'the vault is open' };
 
@@ -575,6 +587,7 @@ export function createSecrets(ctx) {
       case 'fuelport': return ['Fuel transfer port', st.fuel > 0 ? 'Load the assembly' : 'Needs a fresh fuel assembly'];
       case 'vend': return ['Vending machine', S.cans >= 3 ? 'Sold out' : 'Push'];
       case 'read': return [t.object.userData.name || 'Plaque', 'Read'];
+      case 'cart': return ['Ore cart', S.ride ? 'Riding' : S.cart.at === 'yard' ? 'Ride into the mine' : 'Ride out to the yard'];
       default: return [t.use, 'Use'];
     }
   }
@@ -584,6 +597,12 @@ export function createSecrets(ctx) {
     if (t.item === 'vial') { walk.grant('vial'); H.saveInv?.(); refreshStock(); toast('<b>Sample vial</b> · natural uranium, 0.7 % U-235', true); audio.click(); objectives.complete('vault'); H.gain?.('Sample vial', 'item'); return true; }
     if (!t.use) return false;
     if (t.use === 'read') { toast(t.object.userData.text); audio.click(); return true; }
+    if (t.use === 'cart') {
+      if (S.ride) return true;
+      const C = S.cart, dir = C.at === 'yard' ? 1 : -1;
+      S.ride = { dir, v: 0, t: 0, rumble: 0 }; C.box.y1 = 0; walk.state.carried = true; walk.state.frozen = true; walk.state.yaw = dir > 0 ? -Math.PI / 2 : Math.PI / 2; walk.state.pitch = -0.05;
+      toast(dir > 0 ? '<b>All aboard</b> · hold the rim. Into the mine.' : '<b>All aboard</b> · back out to the yard.', true); audio.click(); return true;
+    }
     if (t.use === 'vend') {
       if (S.cans >= 3) { toast('The machine is empty. The light stays on.'); return true; }
       S.cans++; if (S.can) { S.can.visible = true; S.canT = 0; } audio.footstep(true); toast(['<b>Clunk.</b> One cold can. The label reads MELTDOWN MANGO.', '<b>Clunk.</b> Another can. HALF-LIFE LIME.', '<b>Clunk.</b> The last one. CRITICAL CHERRY.'][S.cans - 1]); return true;
@@ -634,6 +653,20 @@ export function createSecrets(ctx) {
       if (n.flash > 0) { n.flash = Math.max(0, n.flash - dt * 4); n.group.scale.setScalar(1 + n.flash * 0.08); }
       // a worked-out face grows new crystals after four minutes, so the chain never dead-ends
       if (n.hits <= 0 && n.deadAt && performance.now() - n.deadAt > 240000) { n.hits = 3; n.deadAt = 0; n.crystals.forEach((c) => { c.material = ore; c.visible = true; }); n.flash = 1; }
+    }
+    // the cart ride: roll along the rails, slow in and out of the stops, carry the player, spin the wheels
+    if (S.ride && H.walk) {
+      const R = S.ride, C = S.cart, g = C.group, target = R.dir > 0 ? C.x1 : C.x0, dist = Math.abs(target - g.position.x);
+      const vmax = Math.min(5, Math.sqrt(2 * 2.2 * dist) + 0.25); R.v = Math.min(vmax, R.v + 2.4 * dt); g.position.x += R.dir * R.v * dt;
+      C.wheels.forEach((w) => { w.rotation.y += R.dir * R.v * dt / 0.16; });
+      const p = H.walk.state.pos; p.set(g.position.x, 0.52, C.z); H.walk.state.moving = 0;
+      R.rumble -= dt; if (R.rumble <= 0) { R.rumble = 0.55; H.audio?.cart?.(g.position); }
+      if ((R.dir > 0 && g.position.x >= target) || (R.dir < 0 && g.position.x <= target)) {
+        g.position.x = target; C.at = R.dir > 0 ? 'chamber' : 'yard'; C.box.x0 = target - 0.8; C.box.x1 = target + 0.8; C.box.y1 = 1.3; S.ride = null;
+        H.walk.state.carried = false; H.walk.state.frozen = false; p.set(target, 0.12, C.z + 1.3);
+        if (R.dir > 0) { H.toast?.('<b>End of the line</b> · the chamber. The faces are to your right.', true); H.objectives?.complete('cartride'); } else H.toast?.('<b>The yard</b> · the mill is down the track to the west.');
+        H.audio?.footstep(true);
+      }
     }
     // the pickaxe shows in the hand only around the mine; everywhere else it rides in the pack
     if (S.hand) S.hand.visible = !!H.walk?.has('pickaxe') && !!player && Math.hypot(player.x - MINE.cx, player.z - MINE.cz) < 70;

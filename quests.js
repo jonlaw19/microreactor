@@ -46,6 +46,7 @@ const SPOTS = [
   { id: 'store', name: 'The store', at: [170.5, 1.4, -116], r: 12, likes: 2800, cap: 'Energy drink license acquired.' },
   { id: 'plant', name: 'The plant', at: [30, 4, -20], r: 140, minY: 25, likes: 9000, cap: 'The whole plant from the air. Hard to believe it is one truckload.' },
   { id: 'deep', name: 'The deep stope', at: [224, -6.5, 188], r: 11, maxY: -5, any: true, likes: 18000, cap: 'Eight metres down. The faces glow brighter here.' },
+  { id: 'summit', name: 'The claim summit', at: [214, 9.5, 152], r: 7, minY: 7, any: true, likes: 11000, cap: 'Top of the claim. The whole valley from one hill.' },
 ];
 // one post cannot go viral on its own; the total needs most of the spots, well framed
 const VIRAL_POST = 60000, VIRAL_TOTAL = 140000;
@@ -183,6 +184,7 @@ export function createQuests(ctx) {
     { id: 'cascade', name: 'Enrichment hall', hidden: true, test: (p) => inRect(p, -32, 8, -223, -207) },
     { id: 'bunker', name: 'ATX-1 bunker', hidden: true, test: (p) => inRect(p, -228, -205, 18.5, 34.5) },
     { id: 'deep', name: 'The deep stope', hidden: true, test: (p) => p.y < -5 && inRect(p, 214, 234, 181, 195) },
+    { id: 'summit', name: 'The claim summit', hidden: true, test: (p) => p.y > 7.5 && Math.hypot(p.x - 214, p.z - 152) < 6 },
   ];
   function renderPlaces(popId) {
     const el = $('#wPlaces'); if (!el) return;
@@ -207,6 +209,7 @@ export function createQuests(ctx) {
     { id: 'roofdrop', name: 'Parachute onto the data hall roof', secret: true },
     { id: 'lookboth', name: 'Cross the highway on foot', secret: true },
     { id: 'swim', name: 'Swim in the pond', secret: true },
+    { id: 'fence', name: 'Climb a fence', secret: true },
   ];
 
   // ---------------------------------------------------------------- the reticle: labels and E

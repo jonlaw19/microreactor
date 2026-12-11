@@ -80,7 +80,7 @@ export function updateDoors(dt) {
 }
 
 // ------------------------------------------------------------------ controller
-export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit, onInteract, onStep, onDoor, onKey: onExtraKey, onVehicle, onSwim, pickables, occluders = [], isTouch = false, hud, chute = null, water = null }) {
+export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit, onInteract, onStep, onDoor, onKey: onExtraKey, onVehicle, onSwim, onMantle, pickables, occluders = [], isTouch = false, hud, chute = null, water = null }) {
   // water: { x, z, rx, rz, y } an elliptical pond; deep enough and you swim
   const inWater = (x, z) => !!water && Math.hypot((x - water.x) / water.rx, (z - water.z) / water.rz) < 1.3;
   const S = {
@@ -88,7 +88,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     keys: new Set(), look: { dx: 0, dy: 0 }, joy: { x: 0, y: 0 }, run: false, moving: 0, phase: 0, bob: 0, camDist: 3.4, swim: false,
     inside: false, prefFirst: { in: true, out: false }, // indoors defaults to your own eyes, outdoors to the figure
     lookT: 0, vehicle: null, inventory: new Set(),
-    saved: null, reticle: null, lastPick: 0, jumpReq: false, headYaw: 0, frozen: false, lastStepSign: 1, ladder: null, ladderT: 0,
+    saved: null, reticle: null, lastPick: 0, jumpReq: false, headYaw: 0, frozen: false, lastStepSign: 1, ladder: null, ladderT: 0, mantle: null, carried: false,
     chute: null, autoPlane: null, // parachute descent, and the aircraft flying on by itself after you bail out
   };
   const ray = new THREE.Raycaster();
@@ -209,10 +209,23 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     poseRig(rig, S.phase, Math.min(1, S.moving * 3), S.run);
     // swimming: the body lies flat at the surface, arms stroke, legs kick
     if (S.swim) { const p = S.phase; rig.root.rotation.x = 1.2; rig.root.position.y = S.pos.y + 0.62; rig.armL.rotation.x = -1.6 + Math.sin(p) * 1.3; rig.armR.rotation.x = -1.6 - Math.sin(p) * 1.3; rig.foreL.rotation.x = rig.foreR.rotation.x = -0.6; rig.thighL.rotation.x = Math.sin(p * 2) * 0.35; rig.thighR.rotation.x = -Math.sin(p * 2) * 0.35; rig.shinL.rotation.x = rig.shinR.rotation.x = 0.25; } else rig.root.rotation.x = 0;
-    if (S.ladder) { const p = S.phase; rig.thighL.rotation.x = -0.9 + Math.sin(p) * 0.5; rig.thighR.rotation.x = -0.9 - Math.sin(p) * 0.5; rig.shinL.rotation.x = 0.9; rig.shinR.rotation.x = 0.9; rig.armL.rotation.x = -2.6 - Math.sin(p) * 0.3; rig.armR.rotation.x = -2.6 + Math.sin(p) * 0.3; rig.foreL.rotation.x = rig.foreR.rotation.x = -0.4; }
+    if (S.mantle) { const p = S.mantle.t * 9; rig.thighL.rotation.x = -1.1 + Math.sin(p) * 0.3; rig.thighR.rotation.x = -0.6 - Math.sin(p) * 0.3; rig.shinL.rotation.x = 1.2; rig.shinR.rotation.x = 0.9; rig.armL.rotation.x = -2.4; rig.armR.rotation.x = -2.1; rig.foreL.rotation.x = rig.foreR.rotation.x = -0.8; }
+    else if (S.ladder) { const p = S.phase; rig.thighL.rotation.x = -0.9 + Math.sin(p) * 0.5; rig.thighR.rotation.x = -0.9 - Math.sin(p) * 0.5; rig.shinL.rotation.x = 0.9; rig.shinR.rotation.x = 0.9; rig.armL.rotation.x = -2.6 - Math.sin(p) * 0.3; rig.armR.rotation.x = -2.6 + Math.sin(p) * 0.3; rig.foreL.rotation.x = rig.foreR.rotation.x = -0.4; }
     else if (!S.grounded) { rig.thighL.rotation.x = -0.4; rig.thighR.rotation.x = 0.25; rig.shinL.rotation.x = 0.9; rig.shinR.rotation.x = 0.5; }
     rig.head.rotation.y = THREE.MathUtils.clamp(Math.atan2(Math.sin(S.yaw + Math.PI - rig.root.rotation.y), Math.cos(S.yaw + Math.PI - rig.root.rotation.y)), -0.9, 0.9);
     rig.root.visible = !S.first;
+  }
+
+  // ---- fences: a box marked climb can be mantled when it stands no more than 2.6 m above your feet
+  function climbable(x, z, feet) { for (const b of WORLD.boxes) if (b.climb && x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3 && b.y1 > feet + 0.8 && b.y1 < feet + 2.6) return b; return null; }
+  function startMantle(b, fx, fz) {
+    // cross the thin axis of the box: from this side to 0.9 m past the far face
+    const alongX = (b.x1 - b.x0) < (b.z1 - b.z0); // a fence running along z is thin in x
+    const sx = alongX ? Math.sign(fx) || 1 : 0, sz = alongX ? 0 : Math.sign(fz) || 1;
+    const xm = alongX ? (b.x0 + b.x1) / 2 : S.pos.x, zm = alongX ? S.pos.z : (b.z0 + b.z1) / 2;
+    const x1 = alongX ? xm + sx * 0.95 : S.pos.x, z1 = alongX ? S.pos.z : zm + sz * 0.95;
+    S.mantle = { t: 0, dur: 1.15, x0: S.pos.x, z0: S.pos.z, y0: S.pos.y, xm, zm, top: b.y1 + 0.08, x1, z1, y1: floorAt(x1, z1, b.y1), yaw: Math.atan2(alongX ? sx : 0, alongX ? 0 : sz) + Math.PI };
+    S.keys.delete(' '); onMantle?.(true);
   }
 
   // ---- reticle / interaction
@@ -492,6 +505,16 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
         else if (S.jumpReq) { S.jumpReq = false; S.ladder = null; S.pos.x += L.nx * 0.5; S.pos.z += L.nz * 0.5; S.vy = 1.0; }
         S.jumpReq = false;
       } else {
+      // climbing a fence: a short scripted hop, up to the top rail and over
+      if (S.mantle) {
+        const Mn = S.mantle; Mn.t += dt; const k = Math.min(1, Mn.t / Mn.dur);
+        if (k < 0.45) { const e = k / 0.45, s = e * e * (3 - 2 * e); S.pos.x = Mn.x0 + (Mn.xm - Mn.x0) * s; S.pos.z = Mn.z0 + (Mn.zm - Mn.z0) * s; S.pos.y = Mn.y0 + (Mn.top - Mn.y0) * s; }
+        else { const e = (k - 0.45) / 0.55, s = e * e * (3 - 2 * e); S.pos.x = Mn.xm + (Mn.x1 - Mn.xm) * s; S.pos.z = Mn.zm + (Mn.z1 - Mn.zm) * s; S.pos.y = Mn.top + 0.25 * Math.sin(e * Math.PI) - (Mn.top - Mn.y1) * e * e; }
+        S.moving = 0.3; S.moveYaw = Mn.yaw; S.grounded = k >= 1; S.vy = 0;
+        if (k >= 1) { S.mantle = null; S.pos.y = floorAt(S.pos.x, S.pos.z, S.pos.y + 0.5); S.grounded = true; onMantle?.(false); }
+      } else if (S.carried) { S.moving = 0; S.vy = 0; S.grounded = true; S.jumpReq = false; }
+      else {
+      if (S.jumpReq && S.grounded && !S.swim) { const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw); const b = climbable(S.pos.x + fx * 0.75, S.pos.z + fz * 0.75, S.pos.y); if (b) { S.jumpReq = false; startMantle(b, fx, fz); } }
       const speed = (S.run ? PLAYER.run : PLAYER.walk) * mlen * (S.swim ? 0.62 : 1);
       const feet = S.pos.y;
       const nx = S.pos.x + _mv.x * speed * dt, nz = S.pos.z + _mv.z * speed * dt;
@@ -513,6 +536,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
       }
       if (!swim && S.grounded && S.pos.y > fl + 0.02) { S.pos.y -= Math.min(S.pos.y - fl, 6 * dt); if (S.pos.y - fl > 0.6) S.grounded = false; }
       if (S.pos.y < (isUnderground(S.pos.x, S.pos.z) ? -40 : -3)) { S.pos.set(1, 0, 11); S.vy = 0; } // fell out of the world
+      }
       }
       // doors you opened close behind you
       { const now2 = performance.now(); for (const d of WORLD.doors) if (d.target === 1 && !d.auto && d.tOpen && now2 - d.tOpen > 7000 && S.pos.distanceTo(d.center) > 3.0) { d.target = 0; d.tOpen = 0; onDoor?.(d, false); } }
