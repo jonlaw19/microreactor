@@ -22,6 +22,8 @@ import { createAnalytics } from './analytics.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { createCine, INTRO_SCRIPT } from './cine.js';
+import { createStore } from './store.js';
+import { createMissions } from './missions.js';
 import { createMap, createObjectives } from './map.js';
 import { createSecrets } from './secrets.js';
 import { createQuests } from './quests.js';
@@ -563,9 +565,34 @@ const LIT_HEX = 0xffe6bf;
 function litMat(hex = LIT_HEX, k = 1.9) { return new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k) }); }
 /** Register a soft halo billboard at a fixture: position, radius in metres, colour. Drawn as one Points mesh after the world is built. */
 function halo(x, y, z, r = 1.6, hex = 0xffd9a4) { HALOS.push([x, y, z, r, hex]); }
+/** A car you can drive, nose along +x. kind: sport, coupe or super. Returns the vehicle record the walker drives; drivable:false makes a showroom piece. */
+function makeCar({ x = 0, z = 0, yaw = Math.PI / 2, color = 0xb8302a, kind = 'sport', name = 'Car', top = 26, accel = 10, drivable = true, lift = 0 } = {}) {
+  const g = new THREE.Group(); scene.add(g);
+  const paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.7, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 });
+  const tint = new THREE.MeshPhysicalMaterial({ color: 0x0b1420, metalness: 0.4, roughness: 0.1 }), trim = M.steelDark(), rim = new THREE.MeshStandardMaterial({ color: 0xd8dde2, metalness: 0.9, roughness: 0.3 });
+  const low = kind === 'super', L = kind === 'coupe' ? 4.9 : kind === 'super' ? 4.6 : 4.3, W = low ? 2.02 : 1.9, H0 = low ? 0.4 : 0.5, base = 0.3 + lift;
+  scenery(G.box(L, H0, W), paint, { parent: g, y: base + H0 / 2 });
+  scenery(G.box(L * 0.36, 0.16, W * 0.94), paint, { parent: g, x: L * 0.27, y: base + H0 + 0.05, rz: -0.07 });
+  scenery(G.box(L * 0.26, 0.14, W * 0.94), paint, { parent: g, x: -L * 0.35, y: base + H0 + 0.05 });
+  const cabL = kind === 'coupe' ? L * 0.46 : L * 0.4, cabH = low ? 0.48 : 0.6;
+  scenery(G.box(cabL, cabH, W * 0.86), tint, { parent: g, x: -L * 0.04, y: base + H0 + cabH / 2, cast: false });
+  scenery(G.box(cabL * 0.72, 0.05, W * 0.84), paint, { parent: g, x: -L * 0.07, y: base + H0 + cabH + 0.02 });
+  if (kind !== 'coupe') { scenery(G.box(0.3, 0.04, W * 0.92), trim, { parent: g, x: -L / 2 + 0.12, y: base + H0 + 0.5 }); [-0.6, 0.6].forEach((s) => scenery(G.box(0.05, 0.3, 0.05), trim, { parent: g, x: -L / 2 + 0.12, y: base + H0 + 0.33, z: s * W / 2 })); }
+  scenery(G.box(0.12, 0.2, W * 0.98), trim, { parent: g, x: L / 2 - 0.02, y: base + 0.12 }); scenery(G.box(0.12, 0.2, W * 0.98), trim, { parent: g, x: -L / 2 + 0.02, y: base + 0.12 });
+  const wheels = [[-L * 0.33, -W / 2], [-L * 0.33, W / 2], [L * 0.33, -W / 2], [L * 0.33, W / 2]].map(([wx, wz]) => { const w = new THREE.Group(); w.position.set(wx, 0.34 + lift, wz); g.add(w); scenery(G.cyl(0.34, 0.26, 16), M.rubber(), { parent: w, rx: Math.PI / 2 }); scenery(G.cyl(0.21, 0.27, 10), rim, { parent: w, rx: Math.PI / 2, cast: false }); return w; });
+  [-0.62, 0.62].forEach((s) => scenery(G.box(0.05, 0.12, 0.36), litMat(0xfff4d6, 1.4), { parent: g, x: L / 2 + 0.01, y: base + H0 + 0.02, z: s * W / 2, cast: false }));
+  [-0.62, 0.62].forEach((s) => scenery(G.box(0.05, 0.1, 0.4), new THREE.MeshBasicMaterial({ color: 0xff3b2f }), { parent: g, x: -L / 2 - 0.01, y: base + H0 + 0.02, z: s * W / 2, cast: false }));
+  const y = terrainY(x, z);
+  const v = { group: g, wheels, x, z, y, yaw, speed: 0, steer: 0, length: L + 0.2, width: W + 0.1, wheelbase: L * 0.66, box: null, name, top, accel, kind, color };
+  g.position.set(x, y, z); g.rotation.y = yaw + Math.PI / 2;
+  g.traverse((o) => { if (o.isMesh) { if (drivable) o.userData.vehicle = v; occluders.push(o); } });
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), hl = v.length / 2 + 0.1, hw = v.width / 2 + 0.1, ex = Math.abs(fx) * hl + Math.abs(fz) * hw, ez = Math.abs(fz) * hl + Math.abs(fx) * hw;
+  v.box = addBox(x - ex, x + ex, y, y + 1.4, z - ez, z + ez);
+  return v;
+}
 // flat pads: [x0, x1, z0, z1, blend]. The plant site, the industrial park across the highway, the farmstead.
-const FLATS = [[-24, 74, -78, 30, 26], [172, 250, -24, 86, 14], [-150, -96, 92, 136, 12], [76, 141, -64, 4, 10], [-70, 150, 34, 76, 16], [168, 240, 128, 178, 14], [-45, 22, -236, -195, 14], [-248, -194, -4, 52, 14], [158, 186, -132, -100, 10]]; // the airfield, then the hidden places: mine, enrichment hall, bunker, and the store pad at the edge of town
-const NO_GRASS = [[168, 254, -28, 90], [-152, -94, 90, 138], [76, 141, -64, 4], [-62, 142, 38, 58], [16, 56, 54, 72], [138, 162, -335, 335], [64, 142, 12, 21], [95, 250, -225, -40], [-250, -120, -210, -110], [-100, -30, 110, 200], [-98, -14, 108, 122], [160, 178, 20, 52]];
+const FLATS = [[-24, 74, -78, 30, 26], [172, 250, -24, 86, 14], [-150, -96, 92, 136, 12], [76, 141, -64, 4, 10], [-70, 150, 34, 76, 16], [168, 240, 128, 178, 14], [-45, 22, -236, -195, 14], [-248, -194, -4, 52, 14], [158, 196, -141, -100, 10], [212, 266, -88, -36, 12]]; // the airfield, then the hidden places: mine, enrichment hall, bunker, the store block at the edge of town, and the estate on the rise behind it
+const NO_GRASS = [[168, 254, -28, 90], [-152, -94, 90, 138], [76, 141, -64, 4], [-62, 142, 38, 58], [16, 56, 54, 72], [138, 162, -335, 335], [64, 142, 12, 21], [95, 250, -225, -40], [-250, -120, -210, -110], [-100, -30, 110, 200], [-98, -14, 108, 122], [160, 178, 20, 52], [158, 196, -141, -121], [212, 266, -88, -36]];
 function terrainY(x, z) {
   let outside = 1;
   for (const [x0, x1, z0, z1, b] of FLATS) { const dx = Math.max(x0 - x, x - x1, 0), dz = Math.max(z0 - z, z - z1, 0); outside = Math.min(outside, sstep(0, b, Math.hypot(dx, dz))); }
@@ -2026,7 +2053,7 @@ const outskirts = { cars: null, rotors: null, beacons: null };
     // one tile of the facade texture = 4 window bays (12 m) by 4 floors (14 m); the shader scales the UVs by instance size
     const mat = facadeMat(texTown, [1, 1], 0xffffff, 0.8); mat.userData.uvScale = [12, 14]; uvScaleMats.push(mat);
     const im = new THREE.InstancedMesh(geo, mat, n), caps = new THREE.InstancedMesh(geo, dark, n);
-    for (let i = 0; i < n; i++) { let a, r, x, z; do { a = THREE.MathUtils.degToRad(-62 + rnd() * 50); r = 212 + rnd() * 36; x = Math.cos(a) * r; z = Math.sin(a) * r; } while (x < 196 && z > -140 && z < -92); /* the store at the edge of town keeps a clear block */ const w = 7 + rnd() * 11, d = 7 + rnd() * 11, h = 3.5 + Math.pow(rnd(), 3) * 26, y = terrainY(x, z) - 0.6; q.setFromAxisAngle(up, (rnd() - 0.5) * 0.3); im.setMatrixAt(i, m.compose(pv.set(x, y, z), q, sc.set(w, h, d))); caps.setMatrixAt(i, m.compose(pv.set(x, y + h, z), q, sc.set(w + 0.3, 0.4, d + 0.3))); im.setColorAt(i, new THREE.Color().setHSL(0.08, 0.1, 0.45 + rnd() * 0.35)); }
+    for (let i = 0; i < n; i++) { let a, r, x, z, w, d; do { a = THREE.MathUtils.degToRad(-62 + rnd() * 50); r = 212 + rnd() * 36; x = Math.cos(a) * r; z = Math.sin(a) * r; w = 7 + rnd() * 11; d = 7 + rnd() * 11; } while ((x - w / 2 < 198 && z + d / 2 > -142 && z - d / 2 < -90) || (x + w / 2 > 184 && z + d / 2 > -90 && z - d / 2 < -34)); /* the stores at the edge of town keep a clear block, and so does the estate behind them: the whole footprint stays out */ const h = 3.5 + Math.pow(rnd(), 3) * 26, y = terrainY(x, z) - 0.6; q.setFromAxisAngle(up, (rnd() - 0.5) * 0.3); im.setMatrixAt(i, m.compose(pv.set(x, y, z), q, sc.set(w, h, d))); caps.setMatrixAt(i, m.compose(pv.set(x, y + h, z), q, sc.set(w + 0.3, 0.4, d + 0.3))); im.setColorAt(i, new THREE.Color().setHSL(0.08, 0.1, 0.45 + rnd() * 0.35)); }
     im.instanceColor.needsUpdate = true; far(im); far(caps);
     const tx = 195, tz = -150, ty = terrainY(tx, tz);
     far(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 22, 8).translate(tx, ty + 11, tz), galv));
@@ -2319,7 +2346,7 @@ const AUTO_COLL = ['pcu', 'cooler', 'loop', 'switchyard', 'truck', 'txline', 'dc
 })();
 const walkLights = walkLightSpecs.slice(0, DETAIL === 2 ? 14 : 5).map(([x, y, z, c, i, d]) => { const l = new THREE.PointLight(c, 0, d, 2); l.position.set(x, y, z); l.userData.on = i; scene.add(l); return l; });
 const headlamp = new THREE.SpotLight(0xfff2dc, 0, 20, 0.62, 0.75, 2); headlamp.castShadow = false; scene.add(headlamp); scene.add(headlamp.target);
-const rig = buildRig({ hivis: M.hivis(), denim: M.denim(), skin: M.skin(), shirt: M.shirt(), reflect: M.reflect(), boot: M.boot(), hat: M.ceramic(0xf2e9c8), lamp: new THREE.MeshBasicMaterial({ color: 0xfff6e0 }) }, G);
+const rig = buildRig({ hivis: M.hivis(), denim: M.denim(), skin: M.skin(), shirt: M.shirt(), reflect: M.reflect(), boot: M.boot(), hat: M.ceramic(0xf2e9c8), hair: M.ceramic(0x2a2622), lamp: new THREE.MeshBasicMaterial({ color: 0xfff6e0 }) }, G);
 scene.add(rig.root);
 
 // ------------------------------------------------------------------ lights
@@ -2643,7 +2670,7 @@ const keys = new Set();
 addEventListener('keydown', (ev) => {
   const typing = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
   if (ev.key === 'Escape' && walk.active && window.MR?.map?.open) { window.MR.map.show(false); return; }
-  if (ev.key === 'Escape' && (quests.state.examOpen || quests.state.feedOpen)) { quests.closeExam(); quests.closeFeed(); return; }
+  if (ev.key === 'Escape' && (quests.state.examOpen || quests.state.feedOpen || store.state.open)) { quests.closeExam(); quests.closeFeed(); store.closeShop(); return; }
   if (ev.key === 'Escape' && walk.active) { ui.results.classList.remove('open'); ui.help.classList.add('hidden'); closeMenus(); if (walk.state.frozen) { walk.state.frozen = false; if (!ph.panel.classList.contains('hidden')) $('#btnPhysics').click(); } else if (!ui.card.classList.contains('hidden')) deselect(); else if (document.pointerLockElement !== canvas) exitWalk(); return; }
   if (ev.key === 'Escape') { ui.results.classList.remove('open'); ui.help.classList.add('hidden'); closeMenus(); if (tour) stopTour(); else if (startup) stopStartup(); else deselect(); ui.search.blur(); return; }
   if (typing || walk.active || window.MR?.cine?.active) return;
@@ -3140,7 +3167,7 @@ analytics.pageview();
 $('#soundBtn').addEventListener('click', async () => { const on = await audio.toggle(); $('#soundBtn').classList.toggle('on', on); saveSetting('sound', on); if (on) analytics.event('sound'); });
 const HARD = [[-8, 14, -8, 8], [-5, 67, 13, 19], [-12, 54, -69, -33], [33, 47, 6.9, 12.5], [18, 30, 5, 11.5], [62.5, 66.5, 9.5, 13.5], [-16, -4, -29, -19], [50, 70, -68, -42], [58, 66, -45, 20], [79, 103, -22, 0], [110, 140, -34, -6], [78, 104, -60, -36], [103.5, 109.5, -62, 16], [44, 52, -58, -46]];
 const INDOORS = [[-6.5, 12.5, -6, 6], [33, 47, 6.9, 12.3], [-4, 44, -66, -44], [18, 30, 5.1, 11.3], [62.9, 66.1, 9.9, 12.9], [111, 125, -30, -14], [82, 94, -55, -45], [44, 52, -58, -46]];
-const inRect = (list, x, z) => list.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+const inRect = (list, x, z, y) => list.some(([x0, x1, z0, z1, yTop]) => x > x0 && x < x1 && z > z0 && z < z1 && (y === undefined || yTop === undefined || y < yTop)); // an optional fifth value caps the rect: a roof terrace over a room is outdoors
 // hidden places: the fuel chain, the bunker reactor, the server halls. Built here so their materials get shadows and their lamps get halos.
 const secrets = createSecrets({ scene, M, G, mat, scenery, addBox, addCyl, addRing, addSurf, addUnderground, makeDoor, doorLeaf, terrainY, halo, litMat, TX, withSet, tiled, texChainlink, occluders, INDOORS, HARD, DETAIL, rig, wetMats, MOD_Y, POND, BGU, movers,
   dc: { HX0: -4, HX1: 44, HZ0: -66, HZ1: -44, HH: HH_W, walls: [10.75, 20.55], aisles: [[-46.6, -44.3], [-51.6, -50.4], [-56.6, -55.4], [-61.6, -60.4]] } });
@@ -3297,13 +3324,13 @@ const hud = {
   setTarget(t) {
     if (!t) { hudEl.target.textContent = ''; hudEl.prompt.textContent = ''; hudEl.reticle.classList.remove('hot'); return; }
     hudEl.reticle.classList.add('hot');
-    if (t.door) { hudEl.target.textContent = t.door.label; const locked = t.door.lock && !walk.has(t.door.lock); hudEl.prompt.textContent = locked ? (t.door.lock === 'badge' ? 'Locked · badge required' : 'Keypad' + (isTouch ? ' · tap' : ' · E')) : (t.door.target > 0.5 ? 'Close' : 'Open') + (isTouch ? ' · tap' : ' · E'); }
+    if (t.door) { hudEl.target.textContent = t.door.label; const locked = t.door.lock && !walk.has(t.door.lock); hudEl.prompt.textContent = locked ? (t.door.lock === 'badge' ? 'Locked · badge required' : t.door.lock === 'deed' ? 'Locked · for sale at Critical Mass' : 'Keypad' + (isTouch ? ' · tap' : ' · E')) : (t.door.target > 0.5 ? 'Close' : 'Open') + (isTouch ? ' · tap' : ' · E'); }
     else if (t.ladder) { hudEl.target.textContent = t.ladder.label; hudEl.prompt.textContent = 'Climb' + (isTouch ? ' · tap' : ' · E'); }
     else if (t.scram) { hudEl.target.textContent = 'Emergency shutdown'; hudEl.prompt.textContent = (sim.scram ? 'Already tripped' : 'Press' + (isTouch ? ' · tap' : ' · E')); }
     else if (t.console) { hudEl.target.textContent = 'Operator console'; hudEl.prompt.textContent = walk.state.frozen ? 'Esc · leave console' : 'Operate' + (isTouch ? ' · tap' : ' · E'); }
     else if (t.npc !== undefined) { hudEl.target.textContent = 'Plant worker'; hudEl.prompt.textContent = 'Talk' + (isTouch ? ' · tap' : ' · E'); }
     else if (t.item) { hudEl.target.textContent = { badge: 'Visitor badge', pickaxe: 'Pickaxe', vial: 'Sample vial' }[t.item] || t.item; hudEl.prompt.textContent = 'Take' + (isTouch ? ' · tap' : ' · E'); }
-    else if (t.use) { const [name, verb] = quests.label(t) || secrets.label(t); hudEl.target.textContent = name; hudEl.prompt.textContent = verb + (isTouch ? ' · tap' : ' · E'); }
+    else if (t.use) { const [name, verb] = quests.label(t) || store.label(t) || secrets.label(t); hudEl.target.textContent = name; hudEl.prompt.textContent = verb + (isTouch ? ' · tap' : ' · E'); }
     else if (t.vehicle) { hudEl.target.textContent = t.vehicle.name; hudEl.prompt.textContent = (t.vehicle.type === 'plane' ? 'Fly' : 'Drive') + (isTouch ? ' · tap' : ' · E'); }
     else if (t.part && R[t.part]) { hudEl.target.textContent = R[t.part].def.name; hudEl.prompt.textContent = 'Inspect' + (isTouch ? ' · tap' : ' · E'); }
   },
@@ -3357,12 +3384,13 @@ const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, 
     if (t.npc !== undefined) speak(t.npc);
     if (secrets.interact(t)) return;
     if (quests.interact(t)) return;
+    if (store.interact(t)) return;
     if (t.item === 'badge') { walk.grant('badge'); saveSetting('inventory', [...walk.state.inventory]); if (interiors.badge) interiors.badge.visible = false; if (interiors.badgeTray) delete interiors.badgeTray.userData.item; toast('<b>Visitor badge</b> · welcome on site', true); audio.click(); objectives.complete('badge'); gainFx('Visitor badge', 'item'); }
-    if (t.locked) { if (t.locked.lock === 'badge') toast('Locked. Visitor badges are on the gatehouse counter.'); else if (t.locked.lock === 'vault') openKeypad(t.locked, secrets.vaultKeypad); else openKeypad(t.locked); }
+    if (t.locked) { if (t.locked.lock === 'badge') toast('Locked. Visitor badges are on the gatehouse counter.'); else if (t.locked.lock === 'vault') openKeypad(t.locked, secrets.vaultKeypad); else if (t.locked.lock === 'deed') store.lockedToast(t.locked); else openKeypad(t.locked); }
   },
   onVehicle(v, ev, dt) {
     if (ev === 'enter') { if (v.type === 'plane') { toast('Hold W to throttle up. It lifts off past 80 km/h and climbs on its own. Space or ↑ climbs faster, ↓ dives.'); analytics.event('fly'); } else { toast('W S drive · A D steer · V cab view · E get out'); objectives.complete('drive'); analytics.event('drive'); } audio.engine(true, 0); }
-    else if (ev === 'exit') audio.engine(false, 0);
+    else if (ev === 'exit') { audio.engine(false, 0); store.onVehicleExit(v); }
     else if (ev === 'landfirst') toast('Land and stop first. Throttle down with S, then brake with Space.');
     else if (ev === 'toolow') toast('Too low to jump. Climb above 12 m first.');
     else if (ev === 'bail') { toast('Canopy in two seconds. A D steer · W speed up · S flare for a soft landing.'); audio.engine(false, 0); objectives.complete('bail'); analytics.event('bail'); }
@@ -3391,6 +3419,21 @@ const WALK_SPAWN = { x: 3.0, z: 12.5, yaw: 0, pitch: -0.05 };
 let toastT = null;
 /** A pill that rises by the HUD when something lands in your pack or your account, and the stock line pulses. */
 function gainFx(text, kind = 'item') { const wrap = $('#wGain'); if (!wrap) return; const el = document.createElement('div'); el.className = `gain ${kind}`; el.textContent = text; wrap.appendChild(el); requestAnimationFrame(() => el.classList.add('in')); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 2200); const st = $(kind === 'cash' ? '#wCash' : '#wStock'); if (st) { st.classList.remove('pulse'); void st.offsetWidth; st.classList.add('pulse'); } audio.chime?.(); }
+// inventory tray: a card per product. When a count changes the card jumps, glows in its colour and floats the change above it.
+const INV_ITEMS = [['ore', 'Ore', '#b8ff2a'], ['cake', 'Yellowcake', '#e0b31e'], ['haleu', 'HALEU', '#4fe0a8'], ['fuel', 'Fuel', '#ff7a00']];
+const invPrev = {};
+function renderInv(st) {
+  const tray = $('#wInv'); if (!tray || !st) return; let any = false;
+  for (const [k, name, color] of INV_ITEMS) {
+    let card = tray.querySelector(`[data-k="${k}"]`);
+    if (!card) { card = document.createElement('div'); card.className = 'invCard empty'; card.dataset.k = k; card.style.setProperty('--c', color); card.innerHTML = `<span class="icon ${k}"></span><b class="n">0</b><span class="lbl">${name}</span>`; tray.appendChild(card); }
+    const n = st[k] | 0, prev = invPrev[k] | 0;
+    card.querySelector('.n').textContent = n; card.classList.toggle('empty', n === 0);
+    if (n !== prev && invPrev.init) { card.classList.remove('bump'); void card.offsetWidth; card.classList.add('bump'); const d = document.createElement('span'); d.className = 'delta ' + (n > prev ? 'up' : 'down'); d.textContent = (n > prev ? '+' : '') + (n - prev); card.appendChild(d); setTimeout(() => d.remove(), 1400); }
+    if (n > 0) any = true; invPrev[k] = n;
+  }
+  invPrev.init = true; tray.classList.toggle('has', any);
+}
 function toast(msg, ok = false) { const el = $('#toast'); el.innerHTML = (ok ? '<span class="tick"></span>' : '') + msg; el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('show')); clearTimeout(toastT); const len = String(msg).replace(/<[^>]+>/g, '').length; toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.classList.add('hidden'), 350); }, Math.min(9000, 3200 + Math.max(0, len - 60) * 40)); } // a plaque stays up long enough to read
 const PLACES = [
   { id: 'spawn', name: 'Reactor building door', hint: 'Where you start', x: 3.0, z: 12.5, yaw: 0 },
@@ -3433,7 +3476,8 @@ const OBJECTIVES = [
 ];
 OBJECTIVES.splice(4, 0, { id: 'badge', name: 'Take a visitor badge at the gatehouse' }, { id: 'code', name: 'Open the reactor hall keypad' });
 OBJECTIVES.push({ id: 'drive', name: 'Drive the pickup' }, { id: 'fly', name: 'Fly the aircraft over the plant' }, { id: 'bail', name: 'Bail out with the parachute' });
-OBJECTIVES.push(...secrets.objectives, ...quests.objectives); // hidden until the first one is found
+const store = createStore({ scene, M, G, mat, scenery, addBox, addSurf, addRamp, makeDoor, doorLeaf, terrainY, litMat, TX, withSet, occluders, INDOORS, HARD, rigMats, helpers: secrets.helpers, quests, rig, makeCar, mapLabels });
+OBJECTIVES.push(...secrets.objectives, ...quests.objectives, ...store.objectives); // hidden until the first one is found
 // locks: the control room wants the badge, the reactor hall wants the code from the gatehouse notice board
 // keys and the vial come back on the next visit; tools do not, so a fresh visit never starts with a pickaxe in hand
 (Array.isArray(SETTINGS.inventory) ? SETTINGS.inventory : []).filter((k) => k !== 'pickaxe').forEach((k) => walk.grant(k));
@@ -3441,7 +3485,7 @@ OBJECTIVES.push(...secrets.objectives, ...quests.objectives); // hidden until th
 const KEYPAD_CODE = '883';
 const HALL_KEYPAD = { code: KEYPAD_CODE, title: 'Reactor hall · keypad', hint: 'Enter the three-digit code. The hint is on the gatehouse notice board.', wrong: 'Not that one. Sodium boils at a round number of degrees, plus a bit.', key: 'code', objective: 'code', ok: 'the hall door is open to you' };
 let keypadDoor = null, keypadBuf = '', keypadCfg = HALL_KEYPAD;
-function openKeypad(door, cfg = HALL_KEYPAD) { keypadDoor = door; keypadCfg = cfg; keypadBuf = ''; $('#keypad').classList.remove('hidden'); document.body.classList.add('keypadOpen'); $('#kpTitle').textContent = cfg.title; $('#kpDisplay').textContent = Array(cfg.code.length).fill('·').join(' '); $('#kpMsg').textContent = cfg.hint; if (document.pointerLockElement) document.exitPointerLock(); walk.state.frozen = true; }
+function openKeypad(door, cfg = HALL_KEYPAD) { keypadDoor = door; keypadCfg = cfg; keypadBuf = ''; $('#kpReveal').classList.remove('used'); $('#keypad').classList.remove('hidden'); document.body.classList.add('keypadOpen'); $('#kpTitle').textContent = cfg.title; $('#kpDisplay').textContent = Array(cfg.code.length).fill('·').join(' '); $('#kpMsg').textContent = cfg.hint; if (document.pointerLockElement) document.exitPointerLock(); walk.state.frozen = true; }
 function closeKeypad() { $('#keypad').classList.add('hidden'); document.body.classList.remove('keypadOpen'); keypadDoor = null; walk.state.frozen = false; }
 function keypadPress(k) {
   if (!keypadDoor) return;
@@ -3456,6 +3500,8 @@ function keypadPress(k) {
 }
 document.querySelectorAll('#keypad .kpKey').forEach((b) => b.addEventListener('click', () => keypadPress(b.dataset.k)));
 $('#kpClose').addEventListener('click', closeKeypad);
+// for players who are stuck: the Reveal button types the code in and tells you where the hint was
+$('#kpReveal').addEventListener('click', () => { if (!keypadDoor) return; keypadBuf = keypadCfg.code; $('#kpDisplay').textContent = keypadBuf.split('').join(' '); $('#kpMsg').textContent = `The code is ${keypadCfg.code}. Press OK.`; $('#kpReveal').classList.add('used'); audio.click(); analytics.event('reveal'); });
 addEventListener('keydown', (ev) => { if (!keypadDoor) return; if (ev.key === 'Escape') { closeKeypad(); return; } if (/^[0-9]$/.test(ev.key)) keypadPress(ev.key); else if (ev.key === 'Enter') keypadPress('ok'); else if (ev.key === 'Backspace') keypadPress('c'); });
 // live gauges: small canvas panels in the world that show the plant model once a second when you are near
 const GAUGES = [];
@@ -3489,7 +3535,7 @@ gauge({ x: 57.5, y: 1.6, z: 12.6, ry: 0, post: true, title: 'Plant status', read
 let gaugeT = 0;
 function updateGauges(now) { if (now - gaugeT < 500) return; gaugeT = now; for (const G2 of GAUGES) { if (camera.position.distanceTo(G2.pos) < 60) drawGauge(G2); } }
 const objectives = createObjectives({ list: OBJECTIVES, done: Array.isArray(SETTINGS.done) ? SETTINGS.done : [], save: (d) => saveSetting('done', d),
-  onDone: (o, n, total) => { toast(`<b>${o.secret ? 'Secret · ' : ''}${o.name}</b> · ${n} of ${total}`, true); audio.click(); analytics.event('check/' + o.id); siteMap.renderChecklist(); } });
+  onDone: (o, n, total) => { toast(`<b>${o.secret ? 'Secret · ' : ''}${o.name}</b> · ${n} of ${total}`, true); audio.click(); analytics.event('check/' + o.id); siteMap.renderChecklist(); missions?.dirty(); } });
 let objT = 0;
 const siteMap = createMap({ world: WORLD, features: MAP_FEATURES, places: PLACES, labels: mapLabels, objectives,
   getPlayer: () => (walk.active ? { x: walk.state.pos.x, z: walk.state.pos.z, heading: -walk.state.yaw } : null),
@@ -3504,8 +3550,11 @@ function toggleMap() {
   else siteMap.show(false);
 }
 $('#wMapBtn').addEventListener('click', () => toggleMap());
-secrets.bind({ walk, walkLights, toast, audio, objectives, gain: gainFx, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), stockEl: $('#wStock'), stock: SETTINGS.stock });
-quests.bind({ walk, camera, toast, audio, objectives, gain: gainFx, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), cashEl: $('#wCash'), buzzEl: $('#wBuzz'), saved: { cash: SETTINGS.cash, posts: SETTINGS.posts, hits: SETTINGS.hits, drinks: SETTINGS.drinks, visited: SETTINGS.visited, placesOpen: SETTINGS.placesOpen } });
+secrets.bind({ walk, walkLights, toast, audio, objectives, gain: gainFx, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), stockEl: $('#wStock'), onStock: renderInv, stock: SETTINGS.stock });
+const missions = createMissions({ scene, objectives, quests, secrets, sim, walk, save: saveSetting, saved: SETTINGS, toast, audio, money: quests.money, fmt: quests.fmt, analytics, POND, store, payroll: !TEST }); // headless tests turn the payroll on themselves
+quests.bind({ walk, camera, toast, audio, objectives, gain: gainFx, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), cashEl: $('#wCash'), buzzEl: $('#wBuzz'), onVisit: () => missions.dirty(), saved: { cash: SETTINGS.cash, posts: SETTINGS.posts, hits: SETTINGS.hits, drinks: SETTINGS.drinks, visited: SETTINGS.visited, placesOpen: SETTINGS.placesOpen } });
+store.bind({ walk, toast, audio, objectives, gain: gainFx, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), analytics, onOwner: () => missions.setOwner(true), saved: { owned: SETTINGS.owned, outfit: SETTINGS.outfit, owner: SETTINGS.owner, cars: SETTINGS.cars } });
+missions.bind({ map: siteMap });
 function travelTo(place) {
   if (!walk.active) return;
   if (walk.state.vehicle) walk.exitVehicle();
@@ -3830,9 +3879,9 @@ function animate() {
   if (now - ledT > 220) { ledT = now; ledStrips.forEach(({ im, palette }) => { for (let k = 0; k < 24; k++) { const i = Math.floor(Math.random() * im.count); im.setColorAt(i, palette[Math.floor(Math.random() * palette.length)]); } im.instanceColor.needsUpdate = true; }); }
 
   updateLife(dt, t); updateLight(dt, t);
-  { const inside = walk.active && inRect(INDOORS, walk.state.pos.x, walk.state.pos.z); indoorsF += ((inside ? 1 : 0) - indoorsF) * Math.min(1, dt * 3); audio.state.indoors = indoorsF;
+  { const inside = walk.active && inRect(INDOORS, walk.state.pos.x, walk.state.pos.z, walk.state.pos.y); indoorsF += ((inside ? 1 : 0) - indoorsF) * Math.min(1, dt * 3); audio.state.indoors = indoorsF;
     if (walk.active) { walk.setInside(inside && !walk.state.ladder && !walk.state.vehicle); if (now - objT > 500 && !walk.state.vehicle) { objT = now; objectives.check(walk.state.pos); } } } // on foot only: a fly-over is not a roof climb
-  siteMap.tick(now); updateSpeech(now); updateGauges(now); secrets.update(dt, t, walk.active ? walk.state.pos : null); quests.update(dt, walk);
+  siteMap.tick(now); updateSpeech(now); updateGauges(now); secrets.update(dt, t, walk.active ? walk.state.pos : null); quests.update(dt, walk); store.update(dt); missions.update(dt);
   if (mapFroze && !siteMap.open) { mapFroze = false; walk.state.frozen = false; }
   if (sim.scram && !prevScram) { audio.scramAlarm(); const t0 = SETTINGS.lastScram || SETTINGS.since || Date.now(); saveSetting('scramRecord', Math.max(SETTINGS.scramRecord || 0, Math.floor((Date.now() - t0) / 86400000))); saveSetting('lastScram', Date.now()); } prevScram = sim.scram;
   audio.update(dt, { elec: sim.elec, spin, gens: sim.gens });
@@ -3859,4 +3908,4 @@ requestAnimationFrame(() => requestAnimationFrame(() => { ui.loading.classList.a
 let introAutoT = null;
 $('#enterAlt')?.addEventListener('click', () => clearTimeout(introAutoT)); $('#enterBtn')?.addEventListener('click', () => clearTimeout(introAutoT));
 if (texPending.length) setTimeout(() => { try { texPending.forEach(([key, set]) => TXG.writeTextureCache(texCache.db, key, TXG.serializeSet(set))); } catch (e) { /* ignore */ } }, 600);
-window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, startLesson, stopLesson, lesson: () => lesson, LESSON, dbg: () => ({ introAfter: !!introAfter, entered, cine: cine.active, tour: !!tour, startup: !!startup }), poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, quests, rig, ripple: () => ripple, THREE };
+window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, startLesson, stopLesson, lesson: () => lesson, LESSON, dbg: () => ({ introAfter: !!introAfter, entered, cine: cine.active, tour: !!tour, startup: !!startup }), poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, quests, store, missions, makeCar, rig, ripple: () => ripple, openKeypad, closeKeypad, THREE };

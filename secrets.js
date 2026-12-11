@@ -575,6 +575,7 @@ export function createSecrets(ctx) {
     if (S.vial) S.vial.visible = S.vialBox.visible = !H.walk?.has('vial');
     const parts = []; if (st.ore) parts.push(`${st.ore} ore`); if (st.cake) parts.push(`${st.cake} yellowcake`); if (st.haleu) parts.push(`${st.haleu} HALEU`); if (st.fuel) parts.push(`${st.fuel} fuel assembl${st.fuel > 1 ? 'ies' : 'y'}`);
     if (H.stockEl) { H.stockEl.textContent = parts.join(' · '); H.stockEl.classList.toggle('hidden', !parts.length); }
+    H.onStock?.(st);
     H.save?.('stock', { ...st });
   }
   function label(t) {
@@ -652,7 +653,7 @@ export function createSecrets(ctx) {
     for (const n of S.nodes) {
       if (n.flash > 0) { n.flash = Math.max(0, n.flash - dt * 4); n.group.scale.setScalar(1 + n.flash * 0.08); }
       // a worked-out face grows new crystals after four minutes, so the chain never dead-ends
-      if (n.hits <= 0 && n.deadAt && performance.now() - n.deadAt > 240000) { n.hits = 3; n.deadAt = 0; n.crystals.forEach((c) => { c.material = ore; c.visible = true; }); n.flash = 1; }
+      if (n.hits <= 0 && n.deadAt && performance.now() - n.deadAt > 180000) { n.hits = 3; n.deadAt = 0; n.crystals.forEach((c) => { c.material = ore; c.visible = true; }); n.flash = 1; }
     }
     // the cart ride: roll along the rails, slow in and out of the stops, carry the player, spin the wheels
     if (S.ride && H.walk) {

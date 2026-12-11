@@ -276,8 +276,8 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     if (S.vehicle.type === 'plane') return flyPlane(dt, turnIn);
     const v = S.vehicle, fwdIn = ((S.keys.has('w') || S.keys.has('arrowup')) ? 1 : 0) - ((S.keys.has('s') || S.keys.has('arrowdown')) ? 1 : 0) - (Math.abs(S.joy.y) > 0.1 ? S.joy.y : 0);
     v.steer += (turnIn * 0.5 - v.steer) * Math.min(1, dt * 6);
-    const accel = fwdIn > 0 ? 6.5 : fwdIn < 0 ? (v.speed > 0.3 ? -9 : -3.5) : 0;
-    v.speed += accel * dt; v.speed -= v.speed * (fwdIn ? 0.25 : 1.4) * dt; v.speed = THREE.MathUtils.clamp(v.speed, -4, 13);
+    const accel = fwdIn > 0 ? (v.accel || 6.5) : fwdIn < 0 ? (v.speed > 0.3 ? -9 : -3.5) : 0;
+    v.speed += accel * dt; v.speed -= v.speed * (fwdIn ? 0.25 : 1.4) * dt; v.speed = THREE.MathUtils.clamp(v.speed, -4, v.top || 13);
     if (Math.abs(v.speed) < 0.02 && !fwdIn) v.speed = 0;
     const yawRate = (v.speed / v.wheelbase) * Math.tan(v.steer); const ny = v.yaw + yawRate * dt;
     const fx = -Math.sin(ny), fz = -Math.cos(ny), nx = v.x + fx * v.speed * dt, nz = v.z + fz * v.speed * dt;
@@ -597,14 +597,17 @@ export function buildRig(mats, G, opts = {}) {
   mk(G.box(0.34, 0.2, 0.22), mats.denim, torso, 0, 0.0);
   mk(G.box(0.4, 0.5, 0.24), mats.shirt, torso, 0, 0.36);
   const vest = mk(G.box(0.44, 0.46, 0.28), mats.hivis, torso, 0, 0.37);
-  [0.5, 0.26].forEach((y) => mk(G.box(0.45, 0.035, 0.29), mats.reflect, torso, 0, y));
-  [-0.12, 0.12].forEach((x) => mk(G.box(0.035, 0.46, 0.29), mats.reflect, torso, x, 0.37));
+  const stripes = [];
+  [0.5, 0.26].forEach((y) => stripes.push(mk(G.box(0.45, 0.035, 0.29), mats.reflect, torso, 0, y)));
+  [-0.12, 0.12].forEach((x) => stripes.push(mk(G.box(0.035, 0.46, 0.29), mats.reflect, torso, x, 0.37)));
   // head group
   const head = new THREE.Group(); head.position.y = 0.64; torso.add(head);
   mk(G.cyl(0.06, 0.1, 10), mats.skin, head, 0, 0.02);
   mk(G.sphere(0.115, 18), mats.skin, head, 0, 0.14);
-  if (opts.hat === false) { mk(new THREE.SphereGeometry(0.125, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2 + 0.3), mats.hat, head, 0, 0.15); }
-  else { mk(new THREE.SphereGeometry(0.14, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mats.hat, head, 0, 0.16); mk(G.cyl(0.175, 0.02, 20), mats.hat, head, 0, 0.165); mk(G.box(0.1, 0.05, 0.03), mats.lamp, head, 0, 0.23, 0.14); }
+  const hats = [];
+  if (opts.hat === false) { hats.push(mk(new THREE.SphereGeometry(0.125, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2 + 0.3), mats.hat, head, 0, 0.15)); }
+  else { hats.push(mk(new THREE.SphereGeometry(0.14, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mats.hat, head, 0, 0.16)); hats.push(mk(G.cyl(0.175, 0.02, 20), mats.hat, head, 0, 0.165)); hats.push(mk(G.box(0.1, 0.05, 0.03), mats.lamp, head, 0, 0.23, 0.14)); }
+  const hair = mk(new THREE.SphereGeometry(0.122, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2 + 0.25), mats.hair || mats.boot, head, 0, 0.145); hair.visible = false;
   // legs: thigh pivots at the hip, shins at the knee
   const legs = {};
   [['L', -0.1], ['R', 0.1]].forEach(([s, x]) => {
@@ -625,5 +628,5 @@ export function buildRig(mats, G, opts = {}) {
     mk(G.sphere(0.055, 10), mats.skin, fo, 0, -0.3);
     arms['arm' + s] = up; arms['fore' + s] = fo;
   });
-  return { root, torso, head, vest, ...legs, ...arms };
+  return { root, torso, head, vest, stripes, hats, hair, mats, ...legs, ...arms };
 }

@@ -6,9 +6,12 @@
 import * as THREE from 'three';
 import { PLAYER, buildRig, poseRig } from './walk.js';
 
-const PRICES = { ore: 40, cake: 900, haleu: 12000, fuel: 80000 };
+const PRICES = { ore: 1000, cake: 22500, haleu: 300000, fuel: 2000000 }; // what the fuel desk pays. The chain from three ore to one assembly is worth about two million.
+// Y pays ad money per like, but not much and never the same twice: $3 to $10 a like, and about one post in eight gets
+// picked up by the algorithm and pays six to fifteen times that. Going viral the first time also lands a brand deal.
+const AD_LOW = 3, AD_HIGH = 10, BOOST_CHANCE = 0.12, BOOST_LOW = 6, BOOST_HIGH = 15, BRAND_DEAL = 2500000;
 const PRICE_NAMES = { ore: 'ore', cake: 'yellowcake', haleu: 'HALEU', fuel: 'fuel assembl' };
-const DRINK = 4;
+const DRINK = 12;
 // the exam: five questions drawn from the bank, four of five to pass. The first answer is the right one; they are shuffled on screen.
 const BANK = [
   { q: 'The first self-sustaining nuclear chain reaction ran on 2 December 1942. Where?', a: ['Chicago Pile-1, under the stands of Stagg Field', 'The Clinton pile at Oak Ridge', 'A laboratory at Los Alamos', 'The B Reactor at Hanford'] },
@@ -46,6 +49,8 @@ const SPOTS = [
   { id: 'store', name: 'The store', at: [170.5, 1.4, -116], r: 12, likes: 2800, cap: 'Energy drink license acquired.' },
   { id: 'plant', name: 'The plant', at: [30, 4, -20], r: 140, minY: 25, likes: 9000, cap: 'The whole plant from the air. Hard to believe it is one truckload.' },
   { id: 'deep', name: 'The deep stope', at: [224, -6.5, 188], r: 11, maxY: -5, any: true, likes: 18000, cap: 'Eight metres down. The faces glow brighter here.' },
+  { id: 'bigstore', name: 'The showroom', at: [179, 1.4, -131.5], r: 14, inside: [166, 192, -139.5, -123.5], likes: 4800, cap: 'Window shopping. The gold one.' },
+  { id: 'ridge', name: 'The Ridge', at: [247, 4, -70], r: 42, likes: 30000, cap: 'Bought the house. Kept the hard hat.' },
   { id: 'summit', name: 'The claim summit', at: [214, 9.5, 152], r: 7, minY: 7, any: true, likes: 11000, cap: 'Top of the claim. The whole valley from one hill.' },
 ];
 // one post cannot go viral on its own; the total needs most of the spots, well framed
@@ -168,36 +173,31 @@ export function createQuests(ctx) {
   const inRect = (p, x0, x1, z0, z1) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1;
   const TURB = SPOTS.find((x) => x.id === 'turbines').at;
   const VISITS = [
-    { id: 'hall', name: 'Reactor hall', test: (p) => inRect(p, -6.5, 12.5, -6, 6) && p.y < 5 },
-    { id: 'silotop', name: 'Silo top deck', test: (p) => p.y > 6 && Math.hypot(p.x, p.z) < 3.6 },
-    { id: 'control', name: 'Control room', test: (p) => inRect(p, 33, 47, 6.9, 12.3) },
-    { id: 'datahall', name: 'Data hall', test: (p) => inRect(p, dc.HX0, dc.HX1, dc.HZ0, dc.HZ1) && p.y < 5 },
-    { id: 'dcroof', name: 'Data hall roof', test: (p) => inRect(p, dc.HX0, dc.HX1, dc.HZ0, dc.HZ1) && p.y > dc.HH - 1.5 },
-    { id: 'casks', name: 'Cask pad', test: (p) => Math.hypot(p.x + 12, p.z + 14.5) < 10 },
-    { id: 'park', name: 'Reactor park', test: (p) => [[91, -1.5], [108.5, -22], [96.5, -44.5]].some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 14) },
-    { id: 'airfield', name: 'Airfield', test: (p) => Math.hypot(p.x - 62, p.z - 48) < 26 },
-    { id: 'pond', name: 'The pond', test: (p) => Math.hypot((p.x - POND.x) / (POND.rx + 6), (p.z - POND.z) / (POND.rz + 6)) < 1 },
-    { id: 'turbines', name: 'Wind farm', test: (p) => TURB.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 25) },
-    { id: 'store', name: 'Half-Life Mart', hidden: true, test: (p) => inRect(p, ST.x0 - 8, ST.x1 + 1, ST.z0 - 2, ST.z1 + 2) },
-    { id: 'desk', name: 'Fuel desk', hidden: true, test: (p) => inRect(p, FD.x0, FD.x1, FD.z0, FD.z1 + 3) },
-    { id: 'mine', name: 'Claim No. 92', hidden: true, test: (p) => p.x > 193 && p.x < 237 && Math.abs(p.z - 152) < 14 },
-    { id: 'cascade', name: 'Enrichment hall', hidden: true, test: (p) => inRect(p, -32, 8, -223, -207) },
-    { id: 'bunker', name: 'ATX-1 bunker', hidden: true, test: (p) => inRect(p, -228, -205, 18.5, 34.5) },
-    { id: 'deep', name: 'The deep stope', hidden: true, test: (p) => p.y < -5 && inRect(p, 214, 234, 181, 195) },
-    { id: 'summit', name: 'The claim summit', hidden: true, test: (p) => p.y > 7.5 && Math.hypot(p.x - 214, p.z - 152) < 6 },
+    { id: 'hall', name: 'Reactor hall', at: [3, 1, 0], test: (p) => inRect(p, -6.5, 12.5, -6, 6) && p.y < 5 },
+    { id: 'silotop', name: 'Silo top deck', at: [0, 7, 0], test: (p) => p.y > 6 && Math.hypot(p.x, p.z) < 3.6 },
+    { id: 'control', name: 'Control room', at: [40, 1.2, 9.5], test: (p) => inRect(p, 33, 47, 6.9, 12.3) },
+    { id: 'datahall', name: 'Data hall', at: [20, 1.2, -55], test: (p) => inRect(p, dc.HX0, dc.HX1, dc.HZ0, dc.HZ1) && p.y < 5 },
+    { id: 'dcroof', name: 'Data hall roof', at: [20, 10, -55], test: (p) => inRect(p, dc.HX0, dc.HX1, dc.HZ0, dc.HZ1) && p.y > dc.HH - 1.5 },
+    { id: 'casks', name: 'Cask pad', at: [-12, 1, -14.5], test: (p) => Math.hypot(p.x + 12, p.z + 14.5) < 10 },
+    { id: 'park', name: 'Reactor park', at: [108.5, 1.2, -22], test: (p) => [[91, -1.5], [108.5, -22], [96.5, -44.5]].some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 14) },
+    { id: 'airfield', name: 'Airfield', at: [62, 1, 48], test: (p) => Math.hypot(p.x - 62, p.z - 48) < 26 },
+    { id: 'pond', name: 'The pond', at: [POND.x, 0, POND.z], test: (p) => Math.hypot((p.x - POND.x) / (POND.rx + 6), (p.z - POND.z) / (POND.rz + 6)) < 1 },
+    { id: 'turbines', name: 'Wind farm', at: [-186, 2, -108], test: (p) => TURB.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 25) },
+    { id: 'store', name: 'Half-Life Mart', hidden: true, at: [162, 1.2, -116], test: (p) => inRect(p, ST.x0 - 8, ST.x1 + 1, ST.z0 - 2, ST.z1 + 2) },
+    { id: 'desk', name: 'Fuel desk', hidden: true, at: [246.5, 1.4, 31], test: (p) => inRect(p, FD.x0, FD.x1, FD.z0, FD.z1 + 3) },
+    { id: 'mine', name: 'Claim No. 92', hidden: true, at: [196, 1.5, 152], test: (p) => p.x > 193 && p.x < 237 && Math.abs(p.z - 152) < 14 },
+    { id: 'cascade', name: 'Enrichment hall', hidden: true, at: [-12, 1.6, -216], test: (p) => inRect(p, -32, 8, -223, -207) },
+    { id: 'bunker', name: 'ATX-1 bunker', hidden: true, at: [-224, 0.9, 25], test: (p) => inRect(p, -228, -205, 18.5, 34.5) },
+    { id: 'deep', name: 'The deep stope', hidden: true, at: [224, -6.5, 188], test: (p) => p.y < -5 && inRect(p, 214, 234, 181, 195) },
+    { id: 'summit', name: 'The claim summit', hidden: true, at: [214, 9.5, 152], test: (p) => p.y > 7.5 && Math.hypot(p.x - 214, p.z - 152) < 6 },
+    { id: 'bigstore', name: 'Critical Mass', hidden: true, at: [162, 1.2, -131.5], test: (p) => inRect(p, 157, 193, -140.5, -122.5) },
+    { id: 'ridge', name: 'The Ridge', hidden: true, at: [212, 1.2, -62], test: (p) => inRect(p, 216, 262, -84, -40) },
   ];
-  function renderPlaces(popId) {
-    const el = $('#wPlaces'); if (!el) return;
-    const n = VISITS.filter((v) => S.visited.has(v.id)).length;
-    el.classList.toggle('collapsed', !S.placesOpen);
-    el.innerHTML = `<button class="plHead" type="button"><span>Places · ${n} / ${VISITS.length}</span><span class="plArrow">${S.placesOpen ? '–' : '+'}</span></button><ul class="plList">` +
-      VISITS.map((v) => { const d = S.visited.has(v.id); return `<li class="${d ? 'done' : ''}${v.id === popId ? ' pop' : ''}${v.hidden && !d ? ' mystery' : ''}"><span class="box"></span><span class="name">${v.hidden && !d ? '? ? ?' : v.name}</span></li>`; }).join('') + '</ul>';
-    el.querySelector('.plHead').addEventListener('click', () => { S.placesOpen = !S.placesOpen; H.save?.('placesOpen', S.placesOpen); renderPlaces(); });
-  }
+  function renderPlaces() { H.onVisits?.(); }
   function checkPlaces(W) {
     if (W.state.vehicle) return;
     const p = W.state.pos;
-    for (const v of VISITS) { if (S.visited.has(v.id) || !v.test(p)) continue; S.visited.add(v.id); H.save?.('visited', [...S.visited]); renderPlaces(v.id); H.audio?.chime?.(); if (v.hidden) H.gain?.(`Found · ${v.name}`, 'place'); }
+    for (const v of VISITS) { if (S.visited.has(v.id) || !v.test(p)) continue; S.visited.add(v.id); H.save?.('visited', [...S.visited]); renderPlaces(v.id); H.audio?.chime?.(); H.onVisit?.(v); if (v.hidden) H.gain?.(`Found · ${v.name}`, 'place'); }
   }
 
   // ---------------------------------------------------------------- objectives
@@ -223,6 +223,8 @@ export function createQuests(ctx) {
       default: return null;
     }
   }
+  /** Adds (or spends) cash. quiet skips the pill and the save, for the payroll tick; the host saves cash on its own clock. */
+  function addCash(n, why, o = {}) { if (!n) return; S.cash = Math.max(0, S.cash + n); refreshHud(); if (o.quiet) return; H.save?.('cash', S.cash); if (n > 0) H.gain?.(`+${money(n)}${why ? ' · ' + why : ''}`, 'cash'); else H.gain?.(`${money(n)}${why ? ' · ' + why : ''}`, 'spend'); }
   function saleTotal(st) { return st.ore * PRICES.ore + st.cake * PRICES.cake + st.haleu * PRICES.haleu + st.fuel * PRICES.fuel; }
   function interact(t) {
     const { walk, toast, audio, objectives } = H; if (!t.use) return false;
@@ -231,7 +233,7 @@ export function createQuests(ctx) {
       if (!total) { toast('The buyer looks at your empty hands. "Come back with product. Ore is fine. Assemblies are better."'); return true; }
       const parts = []; for (const k of ['ore', 'cake', 'haleu', 'fuel']) if (st[k]) parts.push(`${st[k]} ${PRICE_NAMES[k]}${k === 'fuel' ? (st[k] > 1 ? 'ies' : 'y') : ''}`);
       for (const k of ['ore', 'cake', 'haleu', 'fuel']) st[k] = 0; secrets.refreshStock();
-      S.cash += total; H.save?.('cash', S.cash); refreshHud(); H.gain?.(`+${money(total)}`, 'cash');
+      addCash(total, 'fuel sale');
       toast(`<b>Sold</b> · ${parts.join(', ')} · ${money(total)} wired to your account. "Pleasure doing business."`, true); audio.click(); objectives.complete('sell'); return true;
     }
     if (t.use === 'clerk') {
@@ -326,9 +328,11 @@ export function createQuests(ctx) {
     const p = { id: shot.id, name: shot.name, cap: shot.cap, likes: shot.likes, shown: 0, img, t: Date.now() };
     S.posts.unshift(p); if (S.posts.length > 12) S.posts.length = 12; savePosts(); S.shotFlash = 1;
     H.audio?.click(); H.toast?.(`<b>Posted to Y</b> · ${shot.name} · ${fmt(shot.likes)} likes and climbing`, true); H.gain?.(`Y · +${fmt(shot.likes)} likes`, 'post');
+    { const boosted = Math.random() < BOOST_CHANCE; let ad = shot.likes * (AD_LOW + Math.random() * (AD_HIGH - AD_LOW)); if (boosted) ad *= BOOST_LOW + Math.random() * (BOOST_HIGH - BOOST_LOW); ad = Math.round(ad / 10) * 10;
+      if (ad >= 50) setTimeout(() => { addCash(ad, boosted ? 'Y boost' : 'Y ad money'); if (boosted) H.toast?.(`<b>Boosted</b> · the algorithm picked up ${shot.name}. ${money(ad)} in ad money.`, true); }, 1200); }
     const total = S.posts.reduce((a, x) => a + x.likes, 0);
     const viralDone = H.objectives.list().some((o) => o.id === 'viral' && o.done);
-    if ((shot.likes >= VIRAL_POST || total >= VIRAL_TOTAL) && !viralDone) { setTimeout(() => { H.toast?.(`<b>Viral</b> · ${shot.name} is everywhere. ${fmt(total / 30)} followers and climbing.`, true); H.objectives.complete('viral'); }, 2500); }
+    if ((shot.likes >= VIRAL_POST || total >= VIRAL_TOTAL) && !viralDone) { setTimeout(() => { H.toast?.(`<b>Viral</b> · ${shot.name} is everywhere. ${fmt(total / 30)} followers and climbing.`, true); H.objectives.complete('viral'); setTimeout(() => { addCash(BRAND_DEAL, 'brand deal'); H.toast?.(`<b>Brand deal</b> · a sodium battery startup wants your feed. ${money(BRAND_DEAL)}, paid up front.`, true); }, 2600); }, 2500); }
     if (S.feedOpen) renderFeed();
     refreshHud();
   }
@@ -415,10 +419,10 @@ export function createQuests(ctx) {
     const sv = h.saved || {};
     S.cash = +sv.cash || 0; S.hits = +sv.hits || 0; S.drinks = +sv.drinks || 0;
     S.posts = Array.isArray(sv.posts) ? sv.posts.filter((p) => p && p.img).map((p) => ({ ...p, shown: p.likes })) : [];
-    S.visited = new Set(Array.isArray(sv.visited) ? sv.visited : []); S.placesOpen = sv.placesOpen !== undefined ? !!sv.placesOpen : !(window.innerWidth < 720); renderPlaces();
+    S.visited = new Set(Array.isArray(sv.visited) ? sv.visited : []);
     $('#examBody')?.addEventListener('click', examClick); $('#examClose')?.addEventListener('click', closeExam); $('#feedClose')?.addEventListener('click', closeFeed);
     $('#wPhotoBtn')?.addEventListener('click', takePhoto); $('#wFeedBtn')?.addEventListener('click', () => (S.feedOpen ? closeFeed() : openFeed()));
     refreshHud();
   }
-  return { objectives: OBJ, label, interact, update, afterRender, onKey, bind, takePhoto, openFeed, closeFeed, openExam, closeExam, state: S, spots: SPOTS, visits: VISITS, critical: CRITICAL, places: { desk: FD, store: ST }, traffic };
+  return { objectives: OBJ, label, interact, update, afterRender, onKey, bind, takePhoto, openFeed, closeFeed, openExam, closeExam, addCash, money, fmt, get cash() { return S.cash; }, state: S, spots: SPOTS, visits: VISITS, critical: CRITICAL, places: { desk: FD, store: ST }, traffic };
 }

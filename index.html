@@ -307,10 +307,11 @@
       <div id="wReticle"></div>
       <div id="wTargetWrap"><div id="wTarget"></div><div id="wPrompt"></div></div>
       <div id="wKeys"><span><b>W S</b> walk</span><span><b>A D</b> turn</span><span><b>Shift</b> run</span><span><b>Space</b> jump</span><span><b>E</b> use</span><span><b>V</b> view</span><span><b>M</b> map</span><span><b>L</b> lamp</span><span><b>Esc</b> exit</span></div>
-      <div id="wTop"><span id="wView">Third person</span><span id="wStock" class="hidden"></span><span id="wCash" class="hidden"></span><span id="wBuzz" class="hidden"></span><button id="wPhotoBtn" class="tbtn" type="button" title="Take a photo (C)">Photo</button><button id="wFeedBtn" class="tbtn" type="button" title="Open Y (X)">Y</button><button id="wMapBtn" class="tbtn" type="button">Map</button><button id="wViewBtn" class="tbtn" type="button">View</button><button id="wExit" class="tbtn" type="button">Exit walk</button></div>
+      <div id="wTop"><span id="wView">Third person</span><span id="wStock" class="hidden"></span><span id="wCash" class="hidden"></span><span id="wPay" class="hidden" title="Payroll: the plant pays you while it makes power"></span><span id="wBuzz" class="hidden"></span><button id="wPhotoBtn" class="tbtn" type="button" title="Take a photo (C)">Photo</button><button id="wFeedBtn" class="tbtn" type="button" title="Open Y (X)">Y</button><button id="wMapBtn" class="tbtn" type="button">Map</button><button id="wViewBtn" class="tbtn" type="button">View</button><button id="wExit" class="tbtn" type="button">Exit walk</button></div>
       <canvas id="minimap" width="180" height="180" aria-label="Minimap"></canvas>
-      <div id="wPlaces" aria-label="Places to visit"></div>
+      <div id="wMissions" aria-label="Missions"></div>
       <div id="wGain" aria-live="polite"></div>
+      <div id="wInv" aria-label="Product you carry"></div>
       <canvas id="compass" width="260" height="26" aria-label="Compass"></canvas>
       <div id="speech" class="hidden"></div>
       <div id="wJoy"><div id="wKnob"></div></div>
@@ -329,6 +330,7 @@
           <button class="kpKey kpAlt" data-k="c">C</button><button class="kpKey" data-k="0">0</button><button class="kpKey kpOk" data-k="ok">OK</button>
         </div>
         <p id="kpMsg" class="kpMsg"></p>
+        <button id="kpReveal" class="kpReveal" type="button">Reveal the code</button>
       </div>
     </div>
     <div id="hitFlash" aria-hidden="true"></div>
@@ -341,6 +343,16 @@
         <div id="examBody"></div>
       </div>
     </div>
+    <!-- Critical Mass: the big store. E at the desk, a mannequin or a car. -->
+    <div id="shop" class="hidden" role="dialog" aria-label="Critical Mass store">
+      <div class="kpBox shopBox">
+        <button id="shopClose" class="xbtn" aria-label="Close">✕</button>
+        <div class="eyebrow"><span class="dot"></span><span>Critical Mass · outfitters · motors · realty</span></div>
+        <div class="shopCash">Your cash <b id="shopCash">$0</b></div>
+        <div id="shopBody"></div>
+      </div>
+    </div>
+    <div id="ownerBanner" class="hidden" aria-live="polite"><div class="obInner"><span class="obEyebrow">Reactor rights · transferred</span><span class="obTitle">You own the plant.</span><span class="obSub">The revenue is yours now. The hat is gold. Everything on the map is yours to run.</span></div></div>
     <!-- Y: the in-game feed. C takes a photo, X opens the app. -->
     <div id="feed" class="hidden" role="dialog" aria-label="Y">
       <div class="phone">

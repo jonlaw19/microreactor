@@ -38,6 +38,8 @@ function buildLayer({ world, features, scale, bounds }) {
 }
 
 export function createMap({ world, features, places, labels, getPlayer, getNpcs, isClear, onTravel, el, objectives }) {
+  let waypoint = null; // { x, z, name } for the active mission step, drawn on the map, the minimap and the compass
+  const WP = '#ffd040';
   const bounds = features.bounds || [-80, 160, -90, 40];
   const layer = buildLayer({ world, features, scale: 4, bounds });
   const view = { cx: 40, cz: -20, scale: 3.2 }; // px per metre on the full map
@@ -67,6 +69,8 @@ export function createMap({ world, features, places, labels, getPlayer, getNpcs,
           const spots = [[x - tw / 2, z + 9, 'center'], [x - tw / 2, z - 9 - th, 'center'], [x + 9, z - th / 2, 'left'], [x - 9 - tw, z - th / 2, 'right']];
           for (const [rx, ry, align] of spots) { const r = { x0: rx, x1: rx + tw, y0: ry, y1: ry + th }; if (!free(r)) continue; taken.push(r); g.fillStyle = ACCENT; g.textAlign = align; g.fillText(name, align === 'center' ? x : align === 'left' ? x + 12 : x - 12, ry); break; } g.textAlign = 'center'; } }
     }
+    // the mission waypoint: a pulsing ring and a pin, over everything else
+    if (waypoint) { const x = toX(waypoint.x), z = toZ(waypoint.z); if (x > -20 && z > -20 && x < w + 20 && z < h + 20) { const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300); g.strokeStyle = WP; g.lineWidth = 2; g.beginPath(); g.arc(x, z, 7 + pulse * 5, 0, Math.PI * 2); g.stroke(); g.fillStyle = WP; g.beginPath(); g.arc(x, z, 3.5, 0, Math.PI * 2); g.fill(); if (placeNames && scale >= 3.2 && waypoint.name) { g.font = '600 10px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(waypoint.name.toUpperCase(), x, z + 14); } } }
     // workers
     const npcs = getNpcs?.() || [];
     g.fillStyle = '#ff7a1a'; for (const n of npcs) { g.beginPath(); g.arc(toX(n.x), toZ(n.z), 2.5, 0, Math.PI * 2); g.fill(); }
@@ -146,9 +150,11 @@ export function createMap({ world, features, places, labels, getPlayer, getNpcs,
     }
     // place markers by bearing
     for (const P of places) { const dx = P.x - p.x, dz = P.z - p.z, dist = Math.hypot(dx, dz); if (dist < 4 || dist > 220) continue; const bearing = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360; let off = ((bearing - deg + 540) % 360) - 180; if (Math.abs(off) > 60) continue; const x = cw / 2 + off * pxPerDeg; cg.fillStyle = ACCENT; cg.beginPath(); cg.moveTo(x, ch - 14); cg.lineTo(x + 3.5, ch - 8); cg.lineTo(x - 3.5, ch - 8); cg.closePath(); cg.fill(); }
+    // the waypoint on the compass: a yellow pin that clamps to the strip edge when it is behind you, with the distance under it
+    if (waypoint) { const dx = waypoint.x - p.x, dz = waypoint.z - p.z, dist = Math.hypot(dx, dz); if (dist > 2.5) { const bearing = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360; const off = Math.max(-60, Math.min(60, ((bearing - deg + 540) % 360) - 180)); const x = cw / 2 + off * pxPerDeg; cg.fillStyle = WP; cg.beginPath(); cg.moveTo(x, 2); cg.lineTo(x + 5, 9); cg.lineTo(x + 5, 16); cg.lineTo(x, 20); cg.lineTo(x - 5, 16); cg.lineTo(x - 5, 9); cg.closePath(); cg.fill(); cg.fillStyle = BG; cg.font = '700 8px Inter, system-ui, sans-serif'; cg.textAlign = 'center'; cg.textBaseline = 'middle'; cg.fillText(dist >= 1000 ? (dist / 1000).toFixed(1) + 'k' : String(Math.round(dist)), x, 12); } }
     cg.strokeStyle = INK; cg.lineWidth = 1.5; cg.beginPath(); cg.moveTo(cw / 2, 0); cg.lineTo(cw / 2, ch); cg.stroke();
   }
-  return { show, toggle: () => show(!open), get open() { return open; }, tick, renderChecklist, render };
+  return { show, toggle: () => show(!open), get open() { return open; }, tick, renderChecklist, render, setWaypoint(wp) { waypoint = wp ? { x: wp.x, z: wp.z, name: wp.name || '' } : null; }, get waypoint() { return waypoint; } };
 }
 
 /** Objectives: small tests against the walker's position plus events the host fires. Progress persists through the host's save hook. */
@@ -160,6 +166,7 @@ export function createObjectives({ list, done = [], onDone, save }) {
     list: () => items.map((o) => ({ ...o, done: state.has(o.id) })),
     complete,
     check(p) { for (const o of items) if (!state.has(o.id) && o.test && o.test(p)) complete(o.id); },
+    has: (id) => state.has(id),
     get count() { return state.size; }, get total() { return items.length; },
   };
 }
