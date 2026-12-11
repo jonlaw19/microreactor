@@ -565,6 +565,14 @@ const LIT_HEX = 0xffe6bf;
 function litMat(hex = LIT_HEX, k = 1.9) { return new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k) }); }
 /** Register a soft halo billboard at a fixture: position, radius in metres, colour. Drawn as one Points mesh after the world is built. */
 function halo(x, y, z, r = 1.6, hex = 0xffd9a4) { HALOS.push([x, y, z, r, hex]); }
+// ---- a floating tag over anything you can drive, so you know what takes an E. One sprite per vehicle; fades in inside 30 m.
+const VMARKS = []; const vmarkTex = {};
+function vmarkTexture(text) { if (vmarkTex[text]) return vmarkTex[text]; const c = document.createElement('canvas'); c.width = 512; c.height = 192; const g = c.getContext('2d'); g.fillStyle = 'rgba(13,10,5,0.78)'; g.beginPath(); g.roundRect(40, 20, 432, 96, 48); g.fill(); g.strokeStyle = 'rgba(255,208,64,0.9)'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#ffd040'; g.font = '800 56px Inter, Aspekta, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 70); g.beginPath(); g.moveTo(232, 128); g.lineTo(280, 128); g.lineTo(256, 168); g.closePath(); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; vmarkTex[text] = t; return t; }
+function markVehicle(v, verb, height = 2.6) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false })); m.scale.set(2.4, 0.9, 1); m.renderOrder = 6; m.visible = false; m.frustumCulled = false; scene.add(m); VMARKS.push({ v, m, verb, height, phase: Math.random() * 6 }); return m; } // the texture is drawn on first use, once the input mode is known
+function updateVehicleMarkers(t) {
+  const on = walk.active && !walk.state.vehicle && !walk.state.chute; const p = walk.state.pos;
+  for (const k of VMARKS) { const v = k.v; if (!on || v.airborne || v.autopilot) { k.m.visible = false; continue; } const d = Math.hypot(v.x - p.x, v.z - p.z); const a = THREE.MathUtils.clamp((30 - d) / 10, 0, 1); if (a <= 0.01) { k.m.visible = false; continue; } if (!k.m.material.map) { k.m.material.map = vmarkTexture(k.verb + (isTouch ? ' · TAP' : ' · E')); k.m.material.needsUpdate = true; } k.m.visible = true; k.m.material.opacity = a * 0.95; k.m.position.set(v.x, (v.y || 0) + k.height + Math.sin(t * 2 + k.phase) * 0.12, v.z); }
+}
 /** A car you can drive, nose along +x. kind: sport, coupe or super. Returns the vehicle record the walker drives; drivable:false makes a showroom piece. */
 function makeCar({ x = 0, z = 0, yaw = Math.PI / 2, color = 0xb8302a, kind = 'sport', name = 'Car', top = 26, accel = 10, drivable = true, lift = 0 } = {}) {
   const g = new THREE.Group(); scene.add(g);
@@ -588,6 +596,7 @@ function makeCar({ x = 0, z = 0, yaw = Math.PI / 2, color = 0xb8302a, kind = 'sp
   g.traverse((o) => { if (o.isMesh) { if (drivable) o.userData.vehicle = v; occluders.push(o); } });
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), hl = v.length / 2 + 0.1, hw = v.width / 2 + 0.1, ex = Math.abs(fx) * hl + Math.abs(fz) * hw, ez = Math.abs(fz) * hl + Math.abs(fx) * hw;
   v.box = addBox(x - ex, x + ex, y, y + 1.4, z - ez, z + ez);
+  if (drivable) markVehicle(v, 'DRIVE', 2.4);
   return v;
 }
 // flat pads: [x0, x1, z0, z1, blend]. The plant site, the industrial park across the highway, the farmstead.
@@ -1377,7 +1386,7 @@ const TREE_SPOTS = { oak: [], juniper: [], mesquite: [] };
 })();
 
 // ------------------------------------------------------------------ site extras: control building, casks, tank, warehouse, gate, sign, grid tie, life
-const movers = { car: null, walker: null, beacon: null, sock: null, cctv: null, radar: null };
+const movers = { car: null, walker: null, beacon: null, sock: null, cctv: null, radar: null, boom: null };
 (function buildExtras() {
   const galv = M.galv(), dark = M.steelPaint(0x30363c), panel = M.panel(0xb6bbc0, 8, 3);
   const glass = mat({ color: 0x0f1a26, metalness: 0.3, roughness: 0.12 });
@@ -1580,8 +1589,13 @@ const movers = { car: null, walker: null, beacon: null, sock: null, cctv: null, 
     scenery(G.cyl(0.05, 0.08, 12), dark, { parent: cam, z: 0.3, rx: Math.PI / 2, cast: false });
     scenery(G.box(0.02, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: 0xff3030 }), { parent: cam, x: 0.05, y: 0.04, z: -0.07, cast: false }); }
   scenery(G.box(0.4, 1.1, 0.4), dark, { x: 66.2, y: 0.55, z: 13.4 }); addBox(66.0, 66.4, 0, 1.1, 13.2, 13.6);
-  scenery(G.box(0.08, 0.08, 5.6), M.steelPaint(0xd8dde2), { x: 66.2, y: 1.15, z: 16.2 });
-  for (let i = 0; i < 5; i++) scenery(G.box(0.1, 0.1, 0.5), M.steelPaint(0x9b2f2f), { x: 66.2, y: 1.15, z: 13.7 + i * 1.1, cast: false });
+  // the boom barrier: it pivots at the post and rises for anyone who comes up to the gate, on foot or at the wheel. Down, it blocks the lane.
+  { const g = new THREE.Group(); g.position.set(66.2, 1.15, 13.6); scene.add(g);
+    scenery(G.box(0.08, 0.08, 5.6), M.steelPaint(0xd8dde2), { parent: g, z: 2.8 });
+    for (let i = 0; i < 5; i++) scenery(G.box(0.1, 0.1, 0.5), M.steelPaint(0x9b2f2f), { parent: g, z: 0.35 + i * 1.1, cast: false });
+    scenery(G.box(0.14, 0.14, 0.24), dark, { parent: g, z: -0.08, cast: false });
+    const box = addBox(66.05, 66.35, 0, 1.4, 13.6, 19.0); box.open = false;
+    movers.boom = { g, box, a: 0, want: 0, light: scenery(G.sphere(0.06, 8), new THREE.MeshBasicMaterial({ color: 0xff3b2f }), { x: 66.2, y: 1.2, z: 13.4, cast: false }) }; }
   { const c = document.createElement('canvas'); c.width = 1024; c.height = 320; const g = c.getContext('2d');
     g.fillStyle = '#0d0a05'; g.fillRect(0, 0, 1024, 320); g.strokeStyle = 'rgba(255,252,244,0.35)'; g.lineWidth = 3; g.strokeRect(24, 24, 976, 272);
     g.fillStyle = '#fffcf4'; g.font = '600 92px Inter, Aspekta, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText('MICROREACTORS.ORG', 64, 140);
@@ -1654,7 +1668,7 @@ const movers = { car: null, walker: null, beacon: null, sock: null, cctv: null, 
     g.position.set(v.x, 0, v.z); g.rotation.y = v.yaw + Math.PI / 2;
     g.traverse((o) => { if (o.isMesh) { o.userData.vehicle = v; occluders.push(o); } });
     addBox(v.x - 1.1, v.x + 1.1, 0, 1.9, v.z - 2.75, v.z + 2.75); v.box = WORLD.boxes[WORLD.boxes.length - 1];
-    movers.pickup = v; }
+    movers.pickup = v; markVehicle(v, 'DRIVE', 2.9); }
   // ---- airfield north of the road: a grass-strip runway, an apron, a hangar, edge lights, a windsock, and a light aircraft you can fly
   { const RX0 = -60, RX1 = 140, RZ = 48, RW = 18, AY = terrainY(40, 48);
     const asphalt = new THREE.MeshPhysicalMaterial(withSet(TX.asphalt, 40, 4, { color: 0x6b6c6e, roughness: 1, normalScale: 1 })); wetMats.push(asphalt);
@@ -1702,7 +1716,7 @@ const movers = { car: null, walker: null, beacon: null, sock: null, cctv: null, 
       v.y = terrainY(v.x, v.z); g.position.set(v.x, v.y, v.z); g.rotation.y = v.yaw + Math.PI / 2;
       g.traverse((o) => { if (o.isMesh) { o.userData.vehicle = v; occluders.push(o); } });
       addBox(v.x - 4.1, v.x + 4.1, v.y, v.y + 2.6, v.z - 1.0, v.z + 1.0); v.box = WORLD.boxes[WORLD.boxes.length - 1];
-      v.home = { x: v.x, z: v.z, y: v.y, yaw: v.yaw }; movers.plane = v; } }
+      v.home = { x: v.x, z: v.z, y: v.y, yaw: v.yaw }; movers.plane = v; markVehicle(v, 'FLY', 3.8); } }
   { const b = new THREE.Mesh(G.sphere(0.16, 12), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); b.position.set(STACK_X, MOD_Y + 10.1, 0); scene.add(b); movers.beacon = b; }
 
   // --- Wear: grime at wall bases, oil stains, rust streaks
@@ -1971,6 +1985,10 @@ const outskirts = { cars: null, rotors: null, beacons: null };
     [-3.75, 3.75].forEach((o) => { const g = ribbonGeo(hwPts(x + o), 0.16, { y: 0.045 }); far(new THREE.Mesh(g, paint)); });
     const d = dashGeo(hwPts(x), 12, 3, 0.16, 0); if (d) far(new THREE.Mesh(d, paint));
   });
+  // trees: a double row along the access road, small ones in the highway median between the lights, and an avenue up the drive to the estate
+  for (let x = 78; x <= 140; x += 12) { TREE_SPOTS[x % 24 ? 'oak' : 'mesquite'].push([x + (rnd() - 0.5) * 2, 9.6 + (rnd() - 0.5)]); TREE_SPOTS[x % 24 ? 'mesquite' : 'oak'].push([x + 6 + (rnd() - 0.5) * 2, 24.5 + (rnd() - 0.5)]); }
+  for (let z = -300; z <= 300; z += 15) { const m = ((z + 320) % 45 + 45) % 45; if (m < 7 || m > 38 || (z > 0 && z < 56) || (z > -150 && z < -100)) continue; TREE_SPOTS[z % 30 ? 'juniper' : 'mesquite'].push([HX + (rnd() - 0.5) * 0.6, z + (rnd() - 0.5) * 3]); }
+  { const ax = 190, az = -94, bx = 215.5, bz = -62, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux; for (let d = 4; d < L - 2; d += 7) { TREE_SPOTS[d % 14 ? 'oak' : 'mesquite'].push([ax + ux * d + nx * 5, az + uz * d + nz * 5]); TREE_SPOTS[d % 14 ? 'oak' : 'mesquite'].push([ax + ux * d - nx * 5, az + uz * d - nz * 5]); } }
   // highway lights on the median, every 45 m
   { const poles = [], heads = []; for (let z = -320; z <= 320; z += 45) { const x = HX, y = terrainY(x, z); poles.push(new THREE.Matrix4().compose(pv.set(x, y + 6, z), q.identity(), sc.set(1, 1, 1))); [-1, 1].forEach((s) => { heads.push(new THREE.Matrix4().compose(pv.set(x + s * 1.6, y + 11.6, z), q.identity(), sc.set(1, 1, 1))); halo(x + s * 1.6, y + 11.45, z, 2.6, 0xffd090); }); }
     const pg = new THREE.CylinderGeometry(0.1, 0.16, 12, 8); const pim = new THREE.InstancedMesh(pg, galv, poles.length); poles.forEach((mm, i) => pim.setMatrixAt(i, mm)); far(pim);
@@ -3881,7 +3899,8 @@ function animate() {
   updateLife(dt, t); updateLight(dt, t);
   { const inside = walk.active && inRect(INDOORS, walk.state.pos.x, walk.state.pos.z, walk.state.pos.y); indoorsF += ((inside ? 1 : 0) - indoorsF) * Math.min(1, dt * 3); audio.state.indoors = indoorsF;
     if (walk.active) { walk.setInside(inside && !walk.state.ladder && !walk.state.vehicle); if (now - objT > 500 && !walk.state.vehicle) { objT = now; objectives.check(walk.state.pos); } } } // on foot only: a fly-over is not a roof climb
-  siteMap.tick(now); updateSpeech(now); updateGauges(now); secrets.update(dt, t, walk.active ? walk.state.pos : null); quests.update(dt, walk); store.update(dt); missions.update(dt);
+  siteMap.tick(now); updateSpeech(now); updateGauges(now); secrets.update(dt, t, walk.active ? walk.state.pos : null); quests.update(dt, walk); store.update(dt); missions.update(dt); updateVehicleMarkers(t);
+  if (movers.boom) { const b = movers.boom, p = walk.state.pos; b.want = walk.active && Math.hypot(p.x - 67, p.z - 16.2) < 9 ? 1 : 0; b.a += (b.want * 1.35 - b.a) * Math.min(1, dt * 2.2); b.g.rotation.x = b.a; b.box.open = b.a > 0.6; b.light.material.color.setHex(b.a > 0.6 ? 0x3cff6a : 0xff3b2f); }
   if (mapFroze && !siteMap.open) { mapFroze = false; walk.state.frozen = false; }
   if (sim.scram && !prevScram) { audio.scramAlarm(); const t0 = SETTINGS.lastScram || SETTINGS.since || Date.now(); saveSetting('scramRecord', Math.max(SETTINGS.scramRecord || 0, Math.floor((Date.now() - t0) / 86400000))); saveSetting('lastScram', Date.now()); } prevScram = sim.scram;
   audio.update(dt, { elec: sim.elec, spin, gens: sim.gens });
@@ -3908,4 +3927,4 @@ requestAnimationFrame(() => requestAnimationFrame(() => { ui.loading.classList.a
 let introAutoT = null;
 $('#enterAlt')?.addEventListener('click', () => clearTimeout(introAutoT)); $('#enterBtn')?.addEventListener('click', () => clearTimeout(introAutoT));
 if (texPending.length) setTimeout(() => { try { texPending.forEach(([key, set]) => TXG.writeTextureCache(texCache.db, key, TXG.serializeSet(set))); } catch (e) { /* ignore */ } }, 600);
-window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, startLesson, stopLesson, lesson: () => lesson, LESSON, dbg: () => ({ introAfter: !!introAfter, entered, cine: cine.active, tour: !!tour, startup: !!startup }), poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, quests, store, missions, makeCar, rig, ripple: () => ripple, openKeypad, closeKeypad, THREE };
+window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, startLesson, stopLesson, lesson: () => lesson, LESSON, dbg: () => ({ introAfter: !!introAfter, entered, cine: cine.active, tour: !!tour, startup: !!startup }), poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, quests, store, missions, makeCar, movers, vmarks: () => VMARKS, rig, ripple: () => ripple, openKeypad, closeKeypad, THREE };

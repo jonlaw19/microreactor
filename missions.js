@@ -19,7 +19,7 @@ export function createMissions(ctx) {
   const nearestUnvisited = () => { const p = walk.state.pos; let best = null, bd = 1e9; for (const v of VISITS) { if (visited().has(v.id) || !v.at) continue; const d = Math.hypot(v.at[0] - p.x, v.at[2] - p.z) + (v.hidden ? 400 : 0); if (d < bd) { bd = d; best = v; } } return best ? { at: best.at, name: best.hidden ? 'A hidden place' : best.name } : null; };
 
   const MISSIONS = [
-    { id: 'startup', name: 'Start the reactor', reward: 5e6, blurb: 'Badge, code, console. Then trip it, and bring it back.', steps: [
+    { id: 'startup', name: 'Start the reactor', reward: 600000, blurb: 'Badge, code, console. Then trip it, and bring it back.', steps: [
       { obj: 'badge', name: 'Take a visitor badge at the gatehouse', at: [64.5, 1.2, 11.4] },
       { obj: 'code', name: 'Open the reactor hall keypad', at: [3.0, 1.2, 11.6], hint: 'The hint is on the gatehouse notice board. The keypad has a Reveal button.' },
       { obj: 'hall', name: 'Step into the reactor hall', at: [3, 1, 2] },
@@ -27,7 +27,7 @@ export function createMissions(ctx) {
       { obj: 'scram', name: 'Trip the reactor with the red button', at: [40, 1.2, 9.5] },
       { test: () => objectives.has('scram') && !sim.scram && sim.gen && sim.P > 0.9, name: 'Bring it back to full power', at: [40, 1.2, 9.5], hint: 'Reset on the console, then open the drums.' },
     ] },
-    { id: 'fuel', name: 'Make reactor fuel', reward: 8e6, blurb: 'From a hole in the ground to a fuel assembly in the core.', steps: [
+    { id: 'fuel', name: 'Make reactor fuel', reward: 1000000, blurb: 'From a hole in the ground to a fuel assembly in the core.', steps: [
       { obj: 'mine', name: 'Find Claim No. 92', at: [196, 1.5, 152], hint: 'East, past the highway and the mill.' },
       { obj: 'pick', name: 'Mine uranium ore with the pickaxe', at: [221, 1.7, 152] },
       { obj: 'mill', name: 'Mill three ore into yellowcake', at: [176, 1.2, 151], prog: () => `${Math.min(3, stock().ore)} / 3 ore` },
@@ -35,36 +35,36 @@ export function createMissions(ctx) {
       { obj: 'fab', name: 'Build a fuel assembly at the bench', at: [-30.3, 1.2, -210] },
       { obj: 'fuelchain', name: 'Load it through the silo port', at: [2, 7, 1.9], hint: 'Up the stair tower to the silo top.' },
     ] },
-    { id: 'sell', name: 'Sell uranium', reward: 4e6, blurb: 'Kestrel Reactor Co. pays cash for anything from the chain.', steps: [
+    { id: 'sell', name: 'Sell uranium', reward: 500000, blurb: 'Kestrel Reactor Co. pays cash for anything from the chain.', steps: [
       { visit: 'desk', name: 'Find the fuel desk at Kestrel Reactor Co.', at: [246.5, 1.4, 31], hint: 'In the industrial park, east of the highway.' },
       { obj: 'sell', name: 'Sell your product at the desk', at: [246.5, 1.4, 31], hint: 'Ore pays $1,000. A fuel assembly pays $2,000,000.' },
     ] },
-    { id: 'town', name: 'Night out in town', reward: 1e6, blurb: 'The mart sells energy drinks to certificate holders only.', steps: [
+    { id: 'town', name: 'Night out in town', reward: 150000, blurb: 'The mart sells energy drinks to certificate holders only.', steps: [
       { visit: 'store', name: 'Find the Half-Life Mart', at: [162, 1.2, -116] },
       { obj: 'exam', name: 'Pass the nuclear history exam', at: [172.6, 1.2, -113.5], hint: 'The kiosk by the snack shelf. Read the wall first.' },
       { obj: 'drink', name: 'Buy an energy drink', at: [169.2, 1.2, -119.2] },
     ] },
-    { id: 'air', name: 'Take to the air', reward: 3e6, blurb: 'Drive, fly, jump.', steps: [
+    { id: 'air', name: 'Take to the air', reward: 400000, blurb: 'Drive, fly, jump.', steps: [
       { obj: 'drive', name: 'Drive the pickup', at: [53.5, 1, 14.6] },
       { obj: 'fly', name: 'Fly the aircraft', at: [62, 1, 48], hint: 'The airfield is north of the road.' },
       { obj: 'bail', name: 'Bail out with the parachute', hint: 'Press E in the air.' },
       { obj: 'roofdrop', name: 'Land on the data hall roof', at: [20, 10, -55] },
     ] },
-    { id: 'viral', name: 'Go viral on Y', reward: 6e6, blurb: 'Y pays ad money per like. Big shots pay big.', steps: [
+    { id: 'viral', name: 'Go viral on Y', reward: 750000, blurb: 'Y pays ad money per like. Big shots pay big.', steps: [
       { test: () => quests.state.posts.length > 0, name: 'Post a photo on Y', hint: 'Press C to shoot, then post.' },
       { test: () => quests.state.posts.some((p) => p.id === 'bunker'), name: 'Photograph the old pool reactor', at: [-224, 0.9, 25] },
       { obj: 'viral', name: 'Go viral', hint: 'The canopy, the vault and the deep stope all post well.' },
     ] },
-    { id: 'deep', name: 'Into the deep', reward: 4e6, blurb: 'The claim goes further down than it looks.', steps: [
+    { id: 'deep', name: 'Into the deep', reward: 500000, blurb: 'The claim goes further down than it looks.', steps: [
       { obj: 'cartride', name: 'Ride the ore cart into the mine', at: [189, 1, 152] },
       { obj: 'deep', name: 'Reach the deep stope', at: [224, -6.5, 188], hint: 'The decline starts at the back of the chamber.' },
       { visit: 'summit', name: 'Climb to the claim summit', at: [214, 9.5, 152] },
     ] },
-    { id: 'secrets', name: 'Cold War secrets', reward: 5e6, blurb: 'An old pool reactor in a hill, and a vault behind it.', steps: [
+    { id: 'secrets', name: 'Cold War secrets', reward: 600000, blurb: 'An old pool reactor in a hill, and a vault behind it.', steps: [
       { obj: 'bunker', name: 'Find the old pool reactor in the bunker', at: [-224, 0.9, 25], hint: 'Far west, past the wind farm.' },
       { obj: 'vault', name: 'Open the vault and take the sample', at: [-219, 1, 33], hint: 'The vault code is in the logbook.' },
     ] },
-    { id: 'explore', name: 'See it all', reward: 4e6, blurb: 'Every place on the list, and a few things nobody asked you to do.', steps: [
+    { id: 'explore', name: 'See it all', reward: 500000, blurb: 'Every place on the list, and a few things nobody asked you to do.', steps: [
       { test: () => VISITS.every((v) => visited().has(v.id)), name: 'Visit every place on the map', at: nearestUnvisited, prog: () => `${VISITS.filter((v) => visited().has(v.id)).length} / ${VISITS.length}` },
       { obj: 'roof', name: 'Climb a ladder onto a roof', at: [-5.5, 9, 0] },
       { obj: 'swim', name: 'Swim in the pond', at: [POND.x, 0, POND.z] },
