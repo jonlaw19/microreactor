@@ -23,6 +23,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { createCine, INTRO_SCRIPT } from './cine.js';
 import { createMap, createObjectives } from './map.js';
+import { createSecrets } from './secrets.js';
 
 // ------------------------------------------------------------------ setup
 const $ = (s) => document.querySelector(s);
@@ -561,8 +562,8 @@ function litMat(hex = LIT_HEX, k = 1.9) { return new THREE.MeshBasicMaterial({ c
 /** Register a soft halo billboard at a fixture: position, radius in metres, colour. Drawn as one Points mesh after the world is built. */
 function halo(x, y, z, r = 1.6, hex = 0xffd9a4) { HALOS.push([x, y, z, r, hex]); }
 // flat pads: [x0, x1, z0, z1, blend]. The plant site, the industrial park across the highway, the farmstead.
-const FLATS = [[-24, 74, -78, 30, 26], [172, 250, -24, 86, 14], [-150, -96, 92, 136, 12], [76, 141, -64, 4, 10], [-70, 150, 34, 76, 16]]; // the last pad is the airfield
-const NO_GRASS = [[168, 254, -28, 90], [-152, -94, 90, 138], [76, 141, -64, 4], [-62, 142, 38, 58], [16, 56, 54, 72], [138, 162, -335, 335], [64, 142, 12, 21], [95, 250, -225, -40], [-250, -120, -210, -110], [-100, -30, 110, 200], [-98, -14, 108, 122]];
+const FLATS = [[-24, 74, -78, 30, 26], [172, 250, -24, 86, 14], [-150, -96, 92, 136, 12], [76, 141, -64, 4, 10], [-70, 150, 34, 76, 16], [168, 240, 128, 178, 14], [-45, 22, -236, -195, 14], [-248, -194, -4, 52, 14]]; // the airfield, then the hidden places: mine, enrichment hall, bunker
+const NO_GRASS = [[168, 254, -28, 90], [-152, -94, 90, 138], [76, 141, -64, 4], [-62, 142, 38, 58], [16, 56, 54, 72], [138, 162, -335, 335], [64, 142, 12, 21], [95, 250, -225, -40], [-250, -120, -210, -110], [-100, -30, 110, 200], [-98, -14, 108, 122], [160, 178, 20, 52]];
 function terrainY(x, z) {
   let outside = 1;
   for (const [x0, x1, z0, z1, b] of FLATS) { const dx = Math.max(x0 - x, x - x1, 0), dz = Math.max(z0 - z, z - z1, 0); outside = Math.min(outside, sstep(0, b, Math.hypot(dx, dz))); }
@@ -1202,6 +1203,7 @@ const TREE_SPOTS = { oak: [], juniper: [], mesquite: [] };
   pairs.forEach((zk) => {
     [[-1.2, -1], [1.2, 1]].forEach(([dz, face]) => {
       for (let i = 0; i < NR; i++) {
+        if (i === 12 || i === 13 || i === 26 || i === 27) continue; // the server hall partition walls pass here
         const x = RX0 + i * RP, z = zk + dz;
         rackMats.push(new THREE.Matrix4().makeTranslation(x, 1.1, z));
         ledMats.push(new THREE.Matrix4().makeTranslation(x, 1.15, z + face * 0.61));
@@ -2237,7 +2239,7 @@ const AUTO_COLL = ['pcu', 'cooler', 'loop', 'switchyard', 'truck', 'txline', 'dc
   scene.updateMatrixWorld(true);
   AUTO_COLL.forEach((id) => { const e = R[id]; if (!e) return; e.meshes.forEach((m) => { if (m.userData.noColl) return; if (m.geometry.type === 'TubeGeometry') return; boxesFromMesh(m); }); });
   // the silo, its top, the head, and the stair tower (world coordinates; see the stair build for the local->world mapping)
-  addCyl(0, 0, 3.14, 0, MOD_Y + 0.02); addDisc(0, 0, 3.1, MOD_Y + 0.05); addDisc(0, 0, 1.45, MOD_Y + 0.3); addDisc(0, 0, 0.9, MOD_Y + 0.42);
+  addCyl(0, 0, 3.14, 0, MOD_Y + 0.02); addDisc(0, 0, 3.1, MOD_Y + 0.3); // the shield plug top ring is the deck addDisc(0, 0, 1.45, MOD_Y + 0.3); addDisc(0, 0, 0.9, MOD_Y + 0.42);
   addCyl(0, 0, 0.5, MOD_Y + 0.3, MOD_Y + 3); [90, 210, 330].forEach((deg) => { const a = THREE.MathUtils.degToRad(deg); addCyl(Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0.14, MOD_Y + 0.3, MOD_Y + 2.2); });
   addRamp(-2.6, 2.4, -4.55, -3.65, 0, 3.05, 'x');                 // flight 1
   addSurf(2.4, 3.4, -5.45, -3.65, 3.05);                           // landing
@@ -2409,13 +2411,16 @@ let composer = null, bloom = null, gtao = null;
 const aoCam = camera.clone(); aoCam.layers.set(1);
 let hazeRef = null, smaa = null, grade = null, rays = null, qLevelBuilt = qLevel;
 // final grade: gentle filmic S-curve, warm shadows and cool highlights, saturation, vignette, fine grain
+// A NaN or infinite pixel from any material would spread through the bloom blur into a black box. Comparisons with NaN are false, so this keeps only finite values in range.
+const GLSL_SCRUB = `vec3 scrub3(vec3 c){ return vec3((c.r >= 0.0 && c.r <= 64.0) ? c.r : 0.0, (c.g >= 0.0 && c.g <= 64.0) ? c.g : 0.0, (c.b >= 0.0 && c.b <= 64.0) ? c.b : 0.0); }`;
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.32 }, uGrain: { value: 0.02 }, uTime: { value: 0 }, uSat: { value: 1.06 }, uLift: { value: 0.012 }, uWarm: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uVignette, uGrain, uTime, uSat, uLift, uWarm; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime) * 43758.5453); }
+    ${GLSL_SCRUB}
     void main(){
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec3 c = scrub3(texture2D(tDiffuse, vUv).rgb);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(l), c, uSat);                                           // saturation
       c = c * (1.0 - uLift) + uLift;                                       // lifted blacks
@@ -2433,13 +2438,14 @@ const RaysShader = {
   uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.5) }, uIntensity: { value: 0.0 }, uAspect: { value: 1.78 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uSun; uniform float uIntensity, uAspect; varying vec2 vUv;
+    ${GLSL_SCRUB}
     void main(){
-      vec4 base = texture2D(tDiffuse, vUv);
+      vec4 base = texture2D(tDiffuse, vUv); base.rgb = scrub3(base.rgb);
       vec2 d = vUv - uSun; d.x *= uAspect; float dist = length(d);
       if (uIntensity < 0.002 || dist > 0.9) { gl_FragColor = base; return; }
       vec2 step = (uSun - vUv) / 28.0 * 0.92;
       vec2 p = vUv; float w = 1.0, acc = 0.0; vec3 col = vec3(0.0);
-      for (int i = 0; i < 28; i++) { p += step; vec3 s = texture2D(tDiffuse, p).rgb; float lum = dot(s, vec3(0.3, 0.59, 0.11)); float bright = smoothstep(0.75, 2.2, lum); col += s * bright * w; acc += w; w *= 0.93; }
+      for (int i = 0; i < 28; i++) { p += step; vec3 s = scrub3(texture2D(tDiffuse, p).rgb); float lum = dot(s, vec3(0.3, 0.59, 0.11)); float bright = smoothstep(0.75, 2.2, lum); col += s * bright * w; acc += w; w *= 0.93; }
       col /= acc;
       float fall = 1.0 - smoothstep(0.1, 0.9, dist);
       gl_FragColor = vec4(base.rgb + col * fall * uIntensity, base.a);
@@ -2461,7 +2467,10 @@ function buildComposer(w, h) {
     } catch (e) { console.warn('GTAO unavailable', e); gtao = null; }
   }
   if (FX && qLevel >= 2 && qs.get('rays') !== '0') { rays = new ShaderPass(RaysShader); composer.addPass(rays); }
-  if (qLevel >= 2) { bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.32, 0.6, 0.7); composer.addPass(bloom); }
+  if (qLevel >= 2) { bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.32, 0.6, 0.7);
+    // the bloom blur is where one bad pixel becomes a black box: scrub its input
+    const hp = bloom.materialHighPassFilter; if (hp && /vec4 texel = texture2D\( tDiffuse, vUv \);/.test(hp.fragmentShader)) { hp.fragmentShader = hp.fragmentShader.replace('void main() {', GLSL_SCRUB + '\nvoid main() {').replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); texel.rgb = scrub3(texel.rgb);'); hp.needsUpdate = true; }
+    composer.addPass(bloom); }
   if (hazeRef) composer.addPass(hazeRef.pass);
   composer.addPass(new OutputPass());
   if (!msaa && qs.get('smaa') !== '0') { try { smaa = new SMAAPass(w, h); composer.addPass(smaa); } catch (e) { smaa = null; } }
@@ -3123,6 +3132,9 @@ $('#soundBtn').addEventListener('click', async () => { const on = await audio.to
 const HARD = [[-8, 14, -8, 8], [-5, 67, 13, 19], [-12, 54, -69, -33], [33, 47, 6.9, 12.5], [18, 30, 5, 11.5], [62.5, 66.5, 9.5, 13.5], [-16, -4, -29, -19], [50, 70, -68, -42], [58, 66, -45, 20], [79, 103, -22, 0], [110, 140, -34, -6], [78, 104, -60, -36], [103.5, 109.5, -62, 16], [44, 52, -58, -46]];
 const INDOORS = [[-6.5, 12.5, -6, 6], [33, 47, 6.9, 12.3], [-4, 44, -66, -44], [18, 30, 5.1, 11.3], [62.9, 66.1, 9.9, 12.9], [111, 125, -30, -14], [82, 94, -55, -45], [44, 52, -58, -46]];
 const inRect = (list, x, z) => list.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+// hidden places: the fuel chain, the bunker reactor, the server halls. Built here so their materials get shadows and their lamps get halos.
+const secrets = createSecrets({ scene, M, G, mat, scenery, addBox, addCyl, addRing, addSurf, makeDoor, doorLeaf, terrainY, halo, litMat, TX, withSet, tiled, texChainlink, occluders, INDOORS, HARD, DETAIL, rig, wetMats, MOD_Y,
+  dc: { HX0: -4, HX1: 44, HZ0: -66, HZ1: -44, HH: HH_W, walls: [10.75, 20.55], aisles: [[-46.6, -44.3], [-51.6, -50.4], [-56.6, -55.4], [-61.6, -60.4]] } });
 let indoorsF = 0, prevScram = false;
 
 // ------------------------------------------------------------------ life: workers on routes, seated operators, birds, moths
@@ -3279,7 +3291,8 @@ const hud = {
     else if (t.scram) { hudEl.target.textContent = 'Emergency shutdown'; hudEl.prompt.textContent = (sim.scram ? 'Already tripped' : 'Press' + (isTouch ? ' · tap' : ' · E')); }
     else if (t.console) { hudEl.target.textContent = 'Operator console'; hudEl.prompt.textContent = walk.state.frozen ? 'Esc · leave console' : 'Operate' + (isTouch ? ' · tap' : ' · E'); }
     else if (t.npc !== undefined) { hudEl.target.textContent = 'Plant worker'; hudEl.prompt.textContent = 'Talk' + (isTouch ? ' · tap' : ' · E'); }
-    else if (t.item) { hudEl.target.textContent = t.item === 'badge' ? 'Visitor badge' : t.item; hudEl.prompt.textContent = 'Take' + (isTouch ? ' · tap' : ' · E'); }
+    else if (t.item) { hudEl.target.textContent = { badge: 'Visitor badge', pickaxe: 'Pickaxe', vial: 'Sample vial' }[t.item] || t.item; hudEl.prompt.textContent = 'Take' + (isTouch ? ' · tap' : ' · E'); }
+    else if (t.use) { const [name, verb] = secrets.label(t); hudEl.target.textContent = name; hudEl.prompt.textContent = verb + (isTouch ? ' · tap' : ' · E'); }
     else if (t.vehicle) { hudEl.target.textContent = t.vehicle.name; hudEl.prompt.textContent = (t.vehicle.type === 'plane' ? 'Fly' : 'Drive') + (isTouch ? ' · tap' : ' · E'); }
     else if (t.part && R[t.part]) { hudEl.target.textContent = R[t.part].def.name; hudEl.prompt.textContent = 'Inspect' + (isTouch ? ' · tap' : ' · E'); }
   },
@@ -3329,8 +3342,9 @@ const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, 
     if (t.scram) { if (!sim.scram) { ph.scram.click(); audio.click(); objectives.complete('scram'); } return; }
     if (t.console) { if (document.pointerLockElement === canvas) document.exitPointerLock(); if (ph.panel.classList.contains('hidden')) $('#btnPhysics').click(); walk.state.frozen = true; audio.click(); hudEl.prompt.textContent = 'Esc · leave console'; objectives.complete('console'); }
     if (t.npc !== undefined) speak(t.npc);
+    if (secrets.interact(t)) return;
     if (t.item === 'badge') { walk.grant('badge'); saveSetting('inventory', [...walk.state.inventory]); if (interiors.badge) interiors.badge.visible = false; if (interiors.badgeTray) delete interiors.badgeTray.userData.item; toast('<b>Visitor badge</b> · welcome on site', true); audio.click(); objectives.complete('badge'); }
-    if (t.locked) { if (t.locked.lock === 'badge') toast('Locked. Visitor badges are on the gatehouse counter.'); else openKeypad(t.locked); }
+    if (t.locked) { if (t.locked.lock === 'badge') toast('Locked. Visitor badges are on the gatehouse counter.'); else if (t.locked.lock === 'vault') openKeypad(t.locked, secrets.vaultKeypad); else openKeypad(t.locked); }
   },
   onVehicle(v, ev, dt) {
     if (ev === 'enter') { if (v.type === 'plane') { toast('Hold W to throttle up. It lifts off past 80 km/h and climbs on its own. Space or ↑ climbs faster, ↓ dives.'); analytics.event('fly'); } else { toast('W S drive · A D steer · V cab view · E get out'); objectives.complete('drive'); analytics.event('drive'); } audio.engine(true, 0); }
@@ -3362,7 +3376,7 @@ let toastT = null;
 function toast(msg, ok = false) { const el = $('#toast'); el.innerHTML = (ok ? '<span class="tick"></span>' : '') + msg; el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('show')); clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.classList.add('hidden'), 350); }, 3200); }
 const PLACES = [
   { id: 'spawn', name: 'Reactor building door', hint: 'Where you start', x: 3.0, z: 12.5, yaw: 0 },
-  { id: 'silotop', name: 'Silo top deck', hint: 'Up the stair tower', x: -1.0, z: -1.8, y: 6.3, yaw: -2.63, pitch: -0.35 },
+  { id: 'silotop', name: 'Silo top deck', hint: 'Up the stair tower', x: -1.0, z: -1.8, y: 6.55, yaw: -2.63, pitch: -0.35 },
   { id: 'roof', name: 'Reactor building roof', hint: 'Ladder landing', x: -5.5, z: 0.0, y: BH + 0.72, yaw: -1.6, pitch: -0.2 },
   { id: 'control', name: 'Control building', hint: 'Operator consoles inside', x: 36, z: 13.4, yaw: 0 },
   { id: 'warehouse', name: 'Warehouse', hint: 'Roll-up door', x: 22, z: 13.0, yaw: 0 },
@@ -3401,22 +3415,25 @@ const OBJECTIVES = [
 ];
 OBJECTIVES.splice(4, 0, { id: 'badge', name: 'Take a visitor badge at the gatehouse' }, { id: 'code', name: 'Open the reactor hall keypad' });
 OBJECTIVES.push({ id: 'drive', name: 'Drive the pickup' }, { id: 'fly', name: 'Fly the aircraft over the plant' }, { id: 'bail', name: 'Bail out with the parachute' });
+OBJECTIVES.push(...secrets.objectives); // hidden until the first one is found
 // locks: the control room wants the badge, the reactor hall wants the code from the gatehouse notice board
 (Array.isArray(SETTINGS.inventory) ? SETTINGS.inventory : []).forEach((k) => walk.grant(k));
 { const hall = WORLD.doors.find((d) => d.label === 'Reactor hall door'); if (hall) hall.lock = 'code'; if (walk.has('badge') && interiors.badge) { interiors.badge.visible = false; if (interiors.badgeTray) delete interiors.badgeTray.userData.item; } }
 const KEYPAD_CODE = '883';
-let keypadDoor = null, keypadBuf = '';
-function openKeypad(door) { keypadDoor = door; keypadBuf = ''; $('#keypad').classList.remove('hidden'); document.body.classList.add('keypadOpen'); $('#kpDisplay').textContent = '· · ·'; $('#kpMsg').textContent = 'Enter the three-digit code. The hint is on the gatehouse notice board.'; if (document.pointerLockElement) document.exitPointerLock(); walk.state.frozen = true; }
+const HALL_KEYPAD = { code: KEYPAD_CODE, title: 'Reactor hall · keypad', hint: 'Enter the three-digit code. The hint is on the gatehouse notice board.', wrong: 'Not that one. Sodium boils at a round number of degrees, plus a bit.', key: 'code', objective: 'code', ok: 'the hall door is open to you' };
+let keypadDoor = null, keypadBuf = '', keypadCfg = HALL_KEYPAD;
+function openKeypad(door, cfg = HALL_KEYPAD) { keypadDoor = door; keypadCfg = cfg; keypadBuf = ''; $('#keypad').classList.remove('hidden'); document.body.classList.add('keypadOpen'); $('#kpTitle').textContent = cfg.title; $('#kpDisplay').textContent = Array(cfg.code.length).fill('·').join(' '); $('#kpMsg').textContent = cfg.hint; if (document.pointerLockElement) document.exitPointerLock(); walk.state.frozen = true; }
 function closeKeypad() { $('#keypad').classList.add('hidden'); document.body.classList.remove('keypadOpen'); keypadDoor = null; walk.state.frozen = false; }
 function keypadPress(k) {
   if (!keypadDoor) return;
+  const cfg = keypadCfg, len = cfg.code.length;
   if (k === 'c') { keypadBuf = ''; }
   else if (k === 'ok') {
-    if (keypadBuf === KEYPAD_CODE) { walk.grant('code'); saveSetting('inventory', [...walk.state.inventory]); toast('<b>Keypad accepted</b> · the hall door is open to you', true); audio.click(); objectives.complete('code'); const d = keypadDoor; closeKeypad(); d.target = 1; d.tOpen = performance.now(); audio.door(d.kind, d.center, true); return; }
-    $('#kpMsg').textContent = 'Not that one. Sodium boils at a round number of degrees, plus a bit.'; $('#keypad .kpBox').classList.remove('shake'); void $('#keypad .kpBox').offsetWidth; $('#keypad .kpBox').classList.add('shake'); keypadBuf = ''; audio.click();
+    if (keypadBuf === cfg.code) { walk.grant(cfg.key); saveSetting('inventory', [...walk.state.inventory]); toast(`<b>Keypad accepted</b> · ${cfg.ok}`, true); audio.click(); if (cfg.objective) objectives.complete(cfg.objective); const d = keypadDoor; closeKeypad(); d.target = 1; d.tOpen = performance.now(); audio.door(d.kind, d.center, true); return; }
+    $('#kpMsg').textContent = cfg.wrong; $('#keypad .kpBox').classList.remove('shake'); void $('#keypad .kpBox').offsetWidth; $('#keypad .kpBox').classList.add('shake'); keypadBuf = ''; audio.click();
   }
-  else if (/^[0-9]$/.test(k) && keypadBuf.length < 3) { keypadBuf += k; audio.click(); }
-  $('#kpDisplay').textContent = (keypadBuf + '···').slice(0, 3).split('').join(' ');
+  else if (/^[0-9]$/.test(k) && keypadBuf.length < len) { keypadBuf += k; audio.click(); }
+  $('#kpDisplay').textContent = (keypadBuf + '·'.repeat(len)).slice(0, len).split('').join(' ');
 }
 document.querySelectorAll('#keypad .kpKey').forEach((b) => b.addEventListener('click', () => keypadPress(b.dataset.k)));
 $('#kpClose').addEventListener('click', closeKeypad);
@@ -3451,7 +3468,7 @@ gauge({ x: 57.5, y: 1.6, z: 12.6, ry: 0, post: true, title: 'Plant status', read
 let gaugeT = 0;
 function updateGauges(now) { if (now - gaugeT < 500) return; gaugeT = now; for (const G2 of GAUGES) { if (camera.position.distanceTo(G2.pos) < 60) drawGauge(G2); } }
 const objectives = createObjectives({ list: OBJECTIVES, done: Array.isArray(SETTINGS.done) ? SETTINGS.done : [], save: (d) => saveSetting('done', d),
-  onDone: (o, n, total) => { toast(`<b>${o.name}</b> · ${n} of ${total}`, true); audio.click(); analytics.event('check/' + o.id); siteMap.renderChecklist(); } });
+  onDone: (o, n, total) => { toast(`<b>${o.secret ? 'Secret · ' : ''}${o.name}</b> · ${n} of ${total}`, true); audio.click(); analytics.event('check/' + o.id); siteMap.renderChecklist(); } });
 let objT = 0;
 const siteMap = createMap({ world: WORLD, features: MAP_FEATURES, places: PLACES, labels: mapLabels, objectives,
   getPlayer: () => (walk.active ? { x: walk.state.pos.x, z: walk.state.pos.z, heading: -walk.state.yaw } : null),
@@ -3466,6 +3483,7 @@ function toggleMap() {
   else siteMap.show(false);
 }
 $('#wMapBtn').addEventListener('click', () => toggleMap());
+secrets.bind({ walk, toast, audio, objectives, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), stockEl: $('#wStock'), stock: SETTINGS.stock });
 function travelTo(place) {
   if (!walk.active) return;
   if (walk.state.vehicle) walk.exitVehicle();
@@ -3757,7 +3775,7 @@ function animate() {
   updateLife(dt, t); updateLight(dt, t);
   { const inside = walk.active && inRect(INDOORS, walk.state.pos.x, walk.state.pos.z); indoorsF += ((inside ? 1 : 0) - indoorsF) * Math.min(1, dt * 3); audio.state.indoors = indoorsF;
     if (walk.active) { walk.setInside(inside && !walk.state.ladder && !walk.state.vehicle); if (now - objT > 500 && !walk.state.vehicle) { objT = now; objectives.check(walk.state.pos); } } } // on foot only: a fly-over is not a roof climb
-  siteMap.tick(now); updateSpeech(now); updateGauges(now);
+  siteMap.tick(now); updateSpeech(now); updateGauges(now); secrets.update(dt, t, walk.active ? walk.state.pos : null);
   if (mapFroze && !siteMap.open) { mapFroze = false; walk.state.frozen = false; }
   if (sim.scram && !prevScram) audio.scramAlarm(); prevScram = sim.scram;
   audio.update(dt, { elec: sim.elec, spin, gens: sim.gens });
@@ -3783,4 +3801,4 @@ requestAnimationFrame(() => requestAnimationFrame(() => { ui.loading.classList.a
 let introAutoT = null;
 $('#enterAlt')?.addEventListener('click', () => clearTimeout(introAutoT)); $('#enterBtn')?.addEventListener('click', () => clearTimeout(introAutoT));
 if (texPending.length) setTimeout(() => { try { texPending.forEach(([key, set]) => TXG.writeTextureCache(texCache.db, key, TXG.serializeSet(set))); } catch (e) { /* ignore */ } }, 600);
-window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene };
+window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, THREE };

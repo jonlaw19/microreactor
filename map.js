@@ -103,9 +103,12 @@ export function createMap({ world, features, places, labels, getPlayer, getNpcs,
   }
   function renderChecklist() {
     if (!objectives || !el.check) return;
-    const list = objectives.list(), done = list.filter((o) => o.done).length;
-    el.checkHead.textContent = `Field checklist · ${done} / ${list.length}`;
-    el.check.innerHTML = list.map((o) => `<li class="${o.done ? 'done' : ''}"><span class="tick"></span>${o.name}</li>`).join('');
+    const list = objectives.list(), main = list.filter((o) => !o.secret), sec = list.filter((o) => o.secret);
+    const done = main.filter((o) => o.done).length, sdone = sec.filter((o) => o.done).length;
+    el.checkHead.textContent = `Field checklist · ${done} / ${main.length}`;
+    const li = (o) => `<li class="${o.done ? 'done' : ''}"><span class="tick"></span>${o.name}</li>`;
+    // the secrets list only appears once you have found one of them
+    el.check.innerHTML = main.map(li).join('') + (sdone > 0 ? `<li class="sub">Secrets · ${sdone} / ${sec.length}</li>` + sec.map(li).join('') : '');
   }
   function show(v) {
     open = v; el.root.classList.toggle('hidden', !v); document.body.classList.toggle('mapOpen', v);
@@ -152,7 +155,7 @@ export function createMap({ world, features, places, labels, getPlayer, getNpcs,
 export function createObjectives({ list, done = [], onDone, save }) {
   const state = new Set(done);
   const items = list.map((o) => ({ ...o }));
-  function complete(id) { if (state.has(id)) return false; const o = items.find((x) => x.id === id); if (!o) return false; state.add(id); save?.([...state]); onDone?.(o, state.size, items.length); return true; }
+  function complete(id) { if (state.has(id)) return false; const o = items.find((x) => x.id === id); if (!o) return false; state.add(id); save?.([...state]); const same = items.filter((x) => !!x.secret === !!o.secret); onDone?.(o, same.filter((x) => state.has(x.id)).length, same.length); return true; }
   return {
     list: () => items.map((o) => ({ ...o, done: state.has(o.id) })),
     complete,

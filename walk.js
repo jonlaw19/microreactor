@@ -55,6 +55,7 @@ export function makeDoor(scene, { kind = 'swing', hinge, axis = 'x', sign = 1, w
   const g = new THREE.Group(); g.position.set(hinge[0], hinge[1], hinge[2]); scene.add(g);
   const leaf = new THREE.Group(); g.add(leaf);
   mesh.position.set(axis === 'x' ? sign * width / 2 : 0, height / 2, axis === 'z' ? sign * width / 2 : 0);
+  if (axis === 'z') mesh.rotation.y = Math.PI / 2; // a leaf is built along x; a door in a wall that runs along z turns to lie in that wall
   leaf.add(mesh);
   const ax0 = hinge[0] + (axis === 'x' ? Math.min(0, sign * width) : -thick / 2 - 0.02), ax1 = hinge[0] + (axis === 'x' ? Math.max(0, sign * width) : thick / 2 + 0.02);
   const az0 = hinge[2] + (axis === 'z' ? Math.min(0, sign * width) : -thick / 2 - 0.02), az1 = hinge[2] + (axis === 'z' ? Math.max(0, sign * width) : thick / 2 + 0.02);
@@ -227,6 +228,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
       if (o.userData.console) return h.distance < 3.6 ? { console: true, dist: h.distance } : null;
       if (o.userData.npc !== undefined) return h.distance < 3.6 ? { npc: o.userData.npc, dist: h.distance } : null;
       if (o.userData.item) return h.distance < 3.2 ? { item: o.userData.item, object: o, dist: h.distance } : null;
+      if (o.userData.use) return h.distance < (o.userData.useDist || 3.6) ? { use: o.userData.use, object: o, dist: h.distance, point: h.point } : null; // stations: a mill, a bench, a vault door, an ore face
       if (o.userData.vehicle) return h.distance < 6.5 ? { vehicle: o.userData.vehicle, dist: h.distance } : null;
       if (o.userData.part) return h.distance < 40 ? { part: o.userData.part, dist: h.distance, point: h.point } : null;
       return null;
@@ -435,6 +437,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
       if (!t) return;
       if (t.door) { if (t.door.lock && !S.inventory.has(t.door.lock)) { onInteract?.({ locked: t.door }); return; } t.door.target = t.door.target > 0.5 ? 0 : 1; t.door.tOpen = performance.now(); onDoor?.(t.door, t.door.target > 0.5); }
       else if (t.item) onInteract?.({ item: t.item, object: t.object });
+      else if (t.use) onInteract?.({ use: t.use, object: t.object, point: t.point });
       else if (t.vehicle) api.enterVehicle(t.vehicle);
       else if (t.ladder) { S.ladder = t.ladder; S.ladderT = 0; }
       else if (t.scram) onInteract?.({ scram: true });

@@ -482,3 +482,9 @@ body.cine #tools, body.cine #stamp, body.cine #hint, body.cine .ruler-v, body.ci
 .qrow .qbtn { padding: 5px 8px; }
 @media (max-width: 720px) { .introBox { padding: 20px 0; } .introRow { gap: 16px; } .introNote { gap: 10px; flex-direction: column; align-items: flex-start; } }
 .qrow em { font-style: normal; color: var(--fg); margin-left: 4px; }
+
+/* hidden places: the stock line in the walk HUD, and the secrets block in the checklist */
+#wStock { font-size: var(--fs-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--fg-2); margin-right: 8px; white-space: nowrap; }
+#wStock.hidden { display: none; }
+.checkList li.sub { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--hair); color: var(--fg-2); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; font-size: 11px; }
+.checkList li.sub .tick { display: none; }

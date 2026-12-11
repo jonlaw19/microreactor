@@ -307,7 +307,7 @@
       <div id="wReticle"></div>
       <div id="wTargetWrap"><div id="wTarget"></div><div id="wPrompt"></div></div>
       <div id="wKeys"><span><b>W S</b> walk</span><span><b>A D</b> turn</span><span><b>Shift</b> run</span><span><b>Space</b> jump</span><span><b>E</b> use</span><span><b>V</b> view</span><span><b>M</b> map</span><span><b>L</b> lamp</span><span><b>Esc</b> exit</span></div>
-      <div id="wTop"><span id="wView">Third person</span><button id="wMapBtn" class="tbtn" type="button">Map</button><button id="wViewBtn" class="tbtn" type="button">View</button><button id="wExit" class="tbtn" type="button">Exit walk</button></div>
+      <div id="wTop"><span id="wView">Third person</span><span id="wStock" class="hidden"></span><button id="wMapBtn" class="tbtn" type="button">Map</button><button id="wViewBtn" class="tbtn" type="button">View</button><button id="wExit" class="tbtn" type="button">Exit walk</button></div>
       <canvas id="minimap" width="180" height="180" aria-label="Minimap"></canvas>
       <canvas id="compass" width="260" height="26" aria-label="Compass"></canvas>
       <div id="speech" class="hidden"></div>
@@ -318,7 +318,7 @@
     <div id="keypad" class="hidden" role="dialog" aria-label="Door keypad">
       <div class="kpBox">
         <button id="kpClose" class="xbtn" aria-label="Close">✕</button>
-        <div class="eyebrow"><span class="dot"></span>Reactor hall · keypad</div>
+        <div class="eyebrow"><span class="dot"></span><span id="kpTitle">Reactor hall · keypad</span></div>
         <div id="kpDisplay" class="kpDisplay">· · ·</div>
         <div class="kpGrid">
           <button class="kpKey" data-k="1">1</button><button class="kpKey" data-k="2">2</button><button class="kpKey" data-k="3">3</button>
@@ -383,6 +383,7 @@
         <b>Pickup</b><span>W S drive · A D steer · V cab · E get out</span>
         <b>Aircraft</b><span>On the airfield north of the road. W throttle up · S down · A D bank · Space or ↑ climb · ↓ dive · Space brakes on the ground · V cockpit · P bails out with a parachute · E out once stopped</span>
         <b>Keypad</b><span>The reactor hall door wants a code. The gatehouse notice board says where to find it</span>
+        <b>Beyond</b><span>The map ends at the fence. The world does not. Follow the tracks and the roads. Some doors out there want a badge or a code</span>
       </div>
       <hr class="rule">
       <p class="fine">A representative sodium-cooled microreactor and the data center it powers. Dimensions and values are typical of a 10 MWe class pool-type design. They do not describe a specific product.</p>
