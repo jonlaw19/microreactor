@@ -37,7 +37,7 @@ function buildLayer({ world, features, scale, bounds }) {
   return { canvas: c, scale, bounds, px, pz };
 }
 
-export function createMap({ world, features, places, labels, getPlayer, getNpcs, isClear, onTravel, el, objectives }) {
+export function createMap({ world, features, places, labels, getPlayer, getNpcs, getVehicles, isClear, onTravel, el, objectives }) {
   let waypoint = null; // { x, z, name } for the active mission step, drawn on the map, the minimap and the compass
   const WP = '#ffd040';
   const bounds = features.bounds || [-80, 160, -90, 40];
@@ -74,6 +74,8 @@ export function createMap({ world, features, places, labels, getPlayer, getNpcs,
     // workers
     const npcs = getNpcs?.() || [];
     g.fillStyle = '#ff7a1a'; for (const n of npcs) { g.beginPath(); g.arc(toX(n.x), toZ(n.z), 2.5, 0, Math.PI * 2); g.fill(); }
+    // things you can drive: a small white car shape turned to its heading, so a car you left somewhere is easy to find again
+    for (const v of getVehicles?.() || []) { const x = toX(v.x), z = toZ(v.z); if (x < -10 || z < -10 || x > w + 10 || z > h + 10) continue; g.save(); g.translate(x, z); g.rotate(-v.yaw); g.fillStyle = '#fffcf4'; g.strokeStyle = BG; g.lineWidth = 1; if (v.plane) { g.beginPath(); g.moveTo(0, -6); g.lineTo(2, -1); g.lineTo(7, 1); g.lineTo(7, 3); g.lineTo(2, 2); g.lineTo(1.5, 5); g.lineTo(3, 6.5); g.lineTo(-3, 6.5); g.lineTo(-1.5, 5); g.lineTo(-2, 2); g.lineTo(-7, 3); g.lineTo(-7, 1); g.lineTo(-2, -1); g.closePath(); } else { g.beginPath(); g.roundRect(-3, -5.5, 6, 11, 2); } g.fill(); g.stroke(); g.restore(); }
     // you
     const p = getPlayer(); if (p) {
       const x = toX(p.x), z = toZ(p.z), hx = Math.sin(p.heading), hz = -Math.cos(p.heading); // heading 0 = north (-z)

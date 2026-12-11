@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 const PLANT_RATE = 25000; // what the plant earns per second at full electric output. Yours only once you own it.
-const SALARY = 80000, YEAR = 365 * 120; // until then you are on salary: $80,000 a game year, and a game day is two minutes
+const SALARY = 1000, YEAR = 365 * 120; // until then you draw a salary, and only while the reactor you ran is making power: $1,000 a game year. A game day is two minutes.
 const $ = (s) => document.querySelector(s);
 
 export function createMissions(ctx) {
@@ -160,14 +160,15 @@ export function createMissions(ctx) {
   function payroll(dt) {
     const el = $('#wPay'); if (!walk.active || !S.payOn) return;
     // the owner takes the plant's revenue, which follows the electric output; everyone else draws a salary
-    const rate = S.owner ? Math.max(0, Math.min(1.1, sim.elec)) * PLANT_RATE : SALARY / YEAR;
+    const onShift = objectives.has('console') && sim.elec > 0.5; // you have run the plant, and it is making power
+    const rate = S.owner ? Math.max(0, Math.min(1.1, sim.elec)) * PLANT_RATE : onShift ? SALARY / YEAR : 0;
     S.pay += rate * dt; S.payT += dt;
     S.saveT += dt; if (S.saveT > 10) { S.saveT = 0; save?.('cash', quests.cash); }
     if (S.payT > 0.5) {
       S.payT = 0; const n = Math.floor(S.pay); if (n > 0) { S.pay -= n; quests.addCash(n, '', { quiet: true }); }
-      if (el) { el.textContent = S.owner ? (rate >= 100 ? `Plant · +${money(Math.round(rate))}/s` : (sim.scram ? 'Plant · tripped · $0/s' : 'Plant · offline · $0/s')) : `Salary · ${money(SALARY)}/yr`; el.classList.toggle('off', S.owner && rate < 100); el.classList.toggle('salary', !S.owner); el.classList.remove('hidden'); }
+      if (el) { el.textContent = S.owner ? (rate >= 100 ? `Plant · +${money(Math.round(rate))}/s` : (sim.scram ? 'Plant · tripped · $0/s' : 'Plant · offline · $0/s')) : onShift ? `Salary · ${money(SALARY)}/yr` : (objectives.has('console') ? 'Salary · $0 · plant is down' : 'Salary · $0 · run the reactor'); el.classList.toggle('off', S.owner && rate < 100); el.classList.toggle('salary', !S.owner); el.classList.remove('hidden'); }
     }
-    if (!S.paidIntro && t > 25) { S.paidIntro = true; save?.('mpaid', true); toast?.(`<b>Payroll</b> · you are on salary, ${money(SALARY)} a year. The plant's revenue goes to its owner. The rights are for sale at Critical Mass.`, true); }
+    if (!S.paidIntro && t > 25) { S.paidIntro = true; save?.('mpaid', true); toast?.(`<b>Payroll</b> · the plant pays its owner. Run the reactor and you draw ${money(SALARY)} a year. Fuel, bounties and the odd epic photo pay better.`, true); }
   }
 
   // ---------------------------------------------------------------- per frame

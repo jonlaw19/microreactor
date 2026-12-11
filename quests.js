@@ -7,9 +7,9 @@ import * as THREE from 'three';
 import { PLAYER, buildRig, poseRig } from './walk.js';
 
 const PRICES = { ore: 1000, cake: 22500, haleu: 300000, fuel: 2000000 }; // what the fuel desk pays. The chain from three ore to one assembly is worth about two million.
-// Y pays ad money per like, but not much and never the same twice: $3 to $10 a like, and about one post in eight gets
-// picked up by the algorithm and pays six to fifteen times that. Going viral the first time also lands a brand deal.
-const AD_LOW = 3, AD_HIGH = 10, BOOST_CHANCE = 0.12, BOOST_LOW = 6, BOOST_HIGH = 15, BRAND_DEAL = 2500000;
+// Y pays almost nothing. Only an epic shot (a flagged spot) earns anything: a few hundred dollars the first time, pocket change after.
+// About one epic photo in three hundred gets bought by a brand for real money. A plain photo earns likes and nothing else.
+const EPIC_FRESH = [300, 1500], EPIC_AGAIN = [10, 40], JACKPOT = 1 / 300, JACKPOT_PAY = [500000, 2000000];
 const PRICE_NAMES = { ore: 'ore', cake: 'yellowcake', haleu: 'HALEU', fuel: 'fuel assembl' };
 const DRINK = 12;
 // the exam: five questions drawn from the bank, four of five to pass. The first answer is the right one; they are shuffled on screen.
@@ -37,21 +37,21 @@ const SPOTS = [
   { id: 'datahall', name: 'The racks', at: [15, 1.4, -56], r: 26, inside: [-4, 44, -66, -44], likes: 3600, cap: 'Eight megawatts of blinking lights.' },
   { id: 'dcroof', name: 'The data hall roof', at: [20, 10, -55], r: 24, minY: 8, likes: 6500, cap: 'Roof access. Fans, not rivers.' },
   { id: 'turbines', name: 'The wind farm', at: [[-150, -140], [-186, -108], [-214, -62], [-232, -8], [-120, -190], [-240, 50]], r: 70, likes: 2600, cap: 'Backup.' },
-  { id: 'plane', name: 'Airborne', self: 'plane', likes: 16000, cap: 'Office view today.' },
-  { id: 'chute', name: 'Under the canopy', self: 'chute', likes: 24000, cap: 'Did not stick the landing. Posting anyway.' },
-  { id: 'mine', name: 'The ore face', at: [221, 1.7, 152], r: 9, likes: 12000, cap: 'It glows. I am told that is normal.' },
-  { id: 'cascade', name: 'The cascade', at: [-12, 1.6, -216], r: 18, likes: 15000, cap: 'Restricted area. Oops.' },
-  { id: 'bunker', name: 'The old pool reactor', at: [-224, 0.9, 25], r: 15, likes: 38000, cap: '1962 called. It still glows blue.' },
-  { id: 'vault', name: 'The vault', at: [-219, 1.0, 33], r: 6, likes: 21000, cap: 'The code was 92. Obviously.' },
+  { id: 'plane', name: 'Airborne', self: 'plane', epic: true, likes: 16000, cap: 'Office view today.' },
+  { id: 'chute', name: 'Under the canopy', self: 'chute', epic: true, likes: 24000, cap: 'Did not stick the landing. Posting anyway.' },
+  { id: 'mine', name: 'The ore face', at: [221, 1.7, 152], r: 9, epic: true, likes: 12000, cap: 'It glows. I am told that is normal.' },
+  { id: 'cascade', name: 'The cascade', at: [-12, 1.6, -216], r: 18, epic: true, likes: 15000, cap: 'Restricted area. Oops.' },
+  { id: 'bunker', name: 'The old pool reactor', at: [-224, 0.9, 25], r: 15, epic: true, likes: 38000, cap: '1962 called. It still glows blue.' },
+  { id: 'vault', name: 'The vault', at: [-219, 1.0, 33], r: 6, epic: true, likes: 21000, cap: 'The code was 92. Obviously.' },
   { id: 'duck', name: 'The duck', at: [-36, 0, -24], r: 9, likes: 7500, cap: 'Duck.' },
   { id: 'cat', name: 'The cat', at: [9.8, 2.2, -10.25], r: 9, likes: 9000, cap: 'Cat on the transformer. It does not care.' },
   { id: 'desk', name: 'The fuel desk', at: [246.5, 1.4, 31], r: 7, likes: 2400, cap: 'Sold a fuel assembly before lunch.' },
   { id: 'store', name: 'The store', at: [170.5, 1.4, -116], r: 12, likes: 2800, cap: 'Energy drink license acquired.' },
-  { id: 'plant', name: 'The plant', at: [30, 4, -20], r: 140, minY: 25, likes: 9000, cap: 'The whole plant from the air. Hard to believe it is one truckload.' },
-  { id: 'deep', name: 'The deep stope', at: [224, -6.5, 188], r: 11, maxY: -5, any: true, likes: 18000, cap: 'Eight metres down. The faces glow brighter here.' },
+  { id: 'plant', name: 'The plant', at: [30, 4, -20], r: 140, minY: 25, epic: true, likes: 9000, cap: 'The whole plant from the air. Hard to believe it is one truckload.' },
+  { id: 'deep', name: 'The deep stope', at: [224, -6.5, 188], r: 11, maxY: -5, any: true, epic: true, likes: 18000, cap: 'Eight metres down. The faces glow brighter here.' },
   { id: 'bigstore', name: 'The showroom', at: [179, 1.4, -131.5], r: 14, inside: [166, 192, -139.5, -123.5], likes: 4800, cap: 'Window shopping. The gold one.' },
-  { id: 'ridge', name: 'The Ridge', at: [247, 4, -70], r: 42, likes: 30000, cap: 'Bought the house. Kept the hard hat.' },
-  { id: 'summit', name: 'The claim summit', at: [214, 9.5, 152], r: 7, minY: 7, any: true, likes: 11000, cap: 'Top of the claim. The whole valley from one hill.' },
+  { id: 'ridge', name: 'The Ridge', at: [247, 4, -70], r: 42, epic: true, likes: 30000, cap: 'Bought the house. Kept the hard hat.' },
+  { id: 'summit', name: 'The claim summit', at: [214, 9.5, 152], r: 7, minY: 7, any: true, epic: true, likes: 11000, cap: 'Top of the claim. The whole valley from one hill.' },
 ];
 // one post cannot go viral on its own; the total needs most of the spots, well framed
 const VIRAL_POST = 60000, VIRAL_TOTAL = 140000;
@@ -322,17 +322,21 @@ export function createQuests(ctx) {
     const seen = new Set(S.posts.map((x) => x.id));
     if (!best) return { id: 'misc', name: 'A photo', cap: ['Nice sky.', 'Golden hour again.', 'Just vibes.', 'Walked here.'][Math.floor(Math.random() * 4)], likes: Math.round(120 + Math.random() * 600) };
     const fresh = !seen.has(best.id);
-    return { id: best.id, name: best.name, cap: fresh ? best.cap : best.cap + ' (again)', likes: Math.round(best.likes * bestQ * (0.9 + Math.random() * 0.2) * (fresh ? 1 : 0.05)) };
+    return { id: best.id, name: best.name, cap: fresh ? best.cap : best.cap + ' (again)', fresh, epic: !!best.epic, likes: Math.round(best.likes * bestQ * (0.9 + Math.random() * 0.2) * (fresh ? 1 : 0.05)) };
   }
   function post(shot, img) {
     const p = { id: shot.id, name: shot.name, cap: shot.cap, likes: shot.likes, shown: 0, img, t: Date.now() };
     S.posts.unshift(p); if (S.posts.length > 12) S.posts.length = 12; savePosts(); S.shotFlash = 1;
     H.audio?.click(); H.toast?.(`<b>Posted to Y</b> · ${shot.name} · ${fmt(shot.likes)} likes and climbing`, true); H.gain?.(`Y · +${fmt(shot.likes)} likes`, 'post');
-    { const boosted = Math.random() < BOOST_CHANCE; let ad = shot.likes * (AD_LOW + Math.random() * (AD_HIGH - AD_LOW)); if (boosted) ad *= BOOST_LOW + Math.random() * (BOOST_HIGH - BOOST_LOW); ad = Math.round(ad / 10) * 10;
-      if (ad >= 50) setTimeout(() => { addCash(ad, boosted ? 'Y boost' : 'Y ad money'); if (boosted) H.toast?.(`<b>Boosted</b> · the algorithm picked up ${shot.name}. ${money(ad)} in ad money.`, true); }, 1200); }
+    if (shot.epic) {
+      const pick = (r) => Math.round(r[0] + Math.random() * (r[1] - r[0]));
+      if (Math.random() < JACKPOT) { const ad = Math.round(pick(JACKPOT_PAY) / 1000) * 1000; setTimeout(() => { addCash(ad, 'a brand bought the shot'); H.toast?.(`<b>Sold</b> · a brand bought ${shot.name} for ${money(ad)}. That does not happen often.`, true); }, 1200); }
+      else if (shot.fresh) { const ad = Math.round(pick(EPIC_FRESH) / 10) * 10; setTimeout(() => addCash(ad, 'Y ad money'), 1200); }
+      else if (Math.random() < 0.5) { const ad = pick(EPIC_AGAIN); setTimeout(() => addCash(ad, 'Y ad money'), 1200); }
+    }
     const total = S.posts.reduce((a, x) => a + x.likes, 0);
     const viralDone = H.objectives.list().some((o) => o.id === 'viral' && o.done);
-    if ((shot.likes >= VIRAL_POST || total >= VIRAL_TOTAL) && !viralDone) { setTimeout(() => { H.toast?.(`<b>Viral</b> · ${shot.name} is everywhere. ${fmt(total / 30)} followers and climbing.`, true); H.objectives.complete('viral'); setTimeout(() => { addCash(BRAND_DEAL, 'brand deal'); H.toast?.(`<b>Brand deal</b> · a sodium battery startup wants your feed. ${money(BRAND_DEAL)}, paid up front.`, true); }, 2600); }, 2500); }
+    if ((shot.likes >= VIRAL_POST || total >= VIRAL_TOTAL) && !viralDone) { setTimeout(() => { H.toast?.(`<b>Viral</b> · ${shot.name} is everywhere. ${fmt(total / 30)} followers and climbing.`, true); H.objectives.complete('viral'); }, 2500); }
     if (S.feedOpen) renderFeed();
     refreshHud();
   }

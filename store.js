@@ -248,6 +248,8 @@ export function createStore(ctx) {
   function lotSlot(id) { const i = Object.keys(CARS).indexOf(id); return { x: 161.5, z: -137 + i * 4, yaw: Math.PI / 2 }; }
   function moveCar(v, p) { v.x = p.x; v.z = p.z; v.yaw = p.yaw ?? v.yaw; v.y = terrainY(v.x, v.z); v.speed = 0; v.group.position.set(v.x, v.y, v.z); v.group.rotation.y = v.yaw + Math.PI / 2; if (v.box) { const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), hl = v.length / 2 + 0.1, hw = v.width / 2 + 0.1, ex = Math.abs(fx) * hl + Math.abs(fz) * hw, ez = Math.abs(fz) * hl + Math.abs(fx) * hw; v.box.x0 = v.x - ex; v.box.x1 = v.x + ex; v.box.z0 = v.z - ez; v.box.z1 = v.z + ez; v.box.y0 = v.y; v.box.y1 = v.y + 1.4; } }
   function onVehicleExit(v) { if (!v?.storeId) return; S.carPos[v.storeId] = { x: v.x, z: v.z, yaw: v.yaw }; H.save?.('cars', S.carPos); }
+  /** Writes every owned car's position, so a car you were still driving when the page closed is where you left it. */
+  function saveCars() { let any = false; for (const [id, v] of Object.entries(S.cars)) { const p = S.carPos[id]; if (!p || Math.abs(p.x - v.x) > 0.05 || Math.abs(p.z - v.z) > 0.05) { S.carPos[id] = { x: v.x, z: v.z, yaw: v.yaw }; any = true; } } if (any) H.save?.('cars', S.carPos); }
   function callCars() { const here = S.owned.has('house') ? [{ x: 221, z: -58, yaw: 0 }, { x: 224, z: -51, yaw: 0 }, { x: 227, z: -44.5, yaw: 0 }] : null; Object.keys(S.cars).forEach((id, i) => { const p = here ? here[i % 3] : lotSlot(id); moveCar(S.cars[id], p); S.carPos[id] = p; }); H.save?.('cars', S.carPos); }
 
   // ---------------------------------------------------------------- buying
@@ -310,7 +312,7 @@ export function createStore(ctx) {
     if (t.use === 'shopitem') { openShop(t.object?.userData?.shopId); H.audio?.click(); return true; }
     return false;
   }
-  function update(dt) { S.tick += dt; for (const { v } of S.showroom) v.group.rotation.y = S.tick * 0.25 + Math.PI; }
+  function update(dt) { S.tick += dt; for (const { v } of S.showroom) v.group.rotation.y = S.tick * 0.25 + Math.PI; S.saveT = (S.saveT || 0) + dt; if (S.saveT > 10) { S.saveT = 0; if (H.walk?.state.vehicle?.storeId) saveCars(); } }
   /** The two gate leaves move together: open one and the other follows. */
   function onDoor(d, opening) { if (!S.gates || !S.gates.includes(d)) return; for (const g of S.gates) if (g !== d) { g.target = opening ? 1 : 0; g.tOpen = d.tOpen; } }
   function lockedToast(door) { if (door?.lock !== 'deed') return false; H.toast?.(`Locked. <b>${ESTATE.name}</b> is for sale at the Critical Mass store, next to the Half-Life Mart. ${money(ESTATE.price)}.`); return true; }
@@ -326,5 +328,5 @@ export function createStore(ctx) {
     $('#shopClose')?.addEventListener('click', closeShop);
   }
   buildStore(); buildEstate(); flush();
-  return { objectives: OBJ, places, label, interact, update, bind, openShop, closeShop, buy, wear, lockedToast, onDoor, onVehicleExit, callCars, state: S, OUTFITS, CARS, ESTATE, RIGHTS_PRICE, BS, PD, W1 };
+  return { objectives: OBJ, places, label, interact, update, bind, openShop, closeShop, buy, wear, lockedToast, onDoor, onVehicleExit, saveCars, callCars, state: S, OUTFITS, CARS, ESTATE, RIGHTS_PRICE, BS, PD, W1 };
 }
