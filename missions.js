@@ -20,17 +20,17 @@ export function createMissions(ctx) {
 
   const MISSIONS = [
     { id: 'startup', name: 'Start the reactor', reward: 600000, blurb: 'Badge, code, console. Then trip it, and bring it back.', steps: [
-      { obj: 'badge', name: 'Take a visitor badge at the gatehouse', at: [64.5, 1.2, 11.4] },
-      { obj: 'code', name: 'Open the reactor hall keypad', at: [3.0, 1.2, 11.6], hint: 'The hint is on the gatehouse notice board. The keypad has a Reveal button.' },
+      { obj: 'badge', name: 'Take a visitor badge at the gatehouse', at: [65.5, 1.2, 12.2] }, // the badge tray on the counter
+      { obj: 'code', name: 'Open the reactor hall keypad', at: [3.0, 1.2, 6.9], hint: 'The keypad is on the hall door, south side. The hint is on the gatehouse notice board, and the keypad has a Reveal button.' }, // just outside the hall door at (3, 6.3)
       { obj: 'hall', name: 'Step into the reactor hall', at: [3, 1, 2] },
-      { obj: 'console', name: 'Run the plant from the operator console', at: [40, 1.2, 9.5] },
-      { obj: 'scram', name: 'Trip the reactor with the red button', at: [40, 1.2, 9.5] },
-      { test: () => objectives.has('scram') && !sim.scram && sim.gen && sim.P > 0.9, name: 'Bring it back to full power', at: [40, 1.2, 9.5], hint: 'Reset on the console, then open the drums.' },
+      { obj: 'console', name: 'Run the plant from the operator console', at: [38.5, 1.2, 9.4] },
+      { obj: 'scram', name: 'Trip the reactor with the red button', at: [40.8, 1.2, 9.4] },
+      { test: () => objectives.has('scram') && !sim.scram && sim.gen && sim.P > 0.9, name: 'Bring it back to full power', at: [38.5, 1.2, 9.4], hint: 'Reset on the console, then open the drums.' },
     ] },
     { id: 'fuel', name: 'Make reactor fuel', reward: 1000000, blurb: 'From a hole in the ground to a fuel assembly in the core.', steps: [
       { obj: 'mine', name: 'Find Claim No. 92', at: [196, 1.5, 152], hint: 'East, past the highway and the mill.' },
-      { obj: 'pick', name: 'Mine uranium ore with the pickaxe', at: [221, 1.7, 152] },
-      { obj: 'mill', name: 'Mill three ore into yellowcake', at: [176, 1.2, 151], prog: () => `${Math.min(3, stock().ore)} / 3 ore` },
+      { obj: 'pick', name: 'Mine uranium ore with the pickaxe', at: () => (walk.has?.('pickaxe') ? [199, 1.5, 153.6] : [192.3, 1.2, 158.8]), hint: 'The pickaxe hangs in the tool shed by the portal. The first ore faces glow in the drift.' }, // the shed first, then the nearest face
+      { obj: 'mill', name: 'Mill three ore into yellowcake', at: [182, 1.2, 151.5], prog: () => `${Math.min(3, stock().ore)} / 3 ore` },
       { obj: 'enrich', name: 'Feed the cascade and wait for HALEU', at: [3, 1.2, -217], hint: 'The enrichment hall is far south of the plant.' },
       { obj: 'fab', name: 'Build a fuel assembly at the bench', at: [-30.3, 1.2, -210] },
       { obj: 'fuelchain', name: 'Load it through the silo port', at: [2, 7, 1.9], hint: 'Up the stair tower to the silo top.' },
@@ -40,7 +40,7 @@ export function createMissions(ctx) {
       { obj: 'sell', name: 'Sell your product at the desk', at: [246.5, 1.4, 31], hint: 'Ore pays $1,000. A fuel assembly pays $2,000,000.' },
     ] },
     { id: 'town', name: 'Night out in town', reward: 150000, blurb: 'The mart sells energy drinks to certificate holders only.', steps: [
-      { visit: 'store', name: 'Find the Half-Life Mart', at: [162, 1.2, -116] },
+      { visit: 'store', name: 'Find the Half-Life Mart', at: [165.2, 1.2, -116.1] }, // the front door
       { obj: 'exam', name: 'Pass the nuclear history exam', at: [172.6, 1.2, -113.5], hint: 'The kiosk by the snack shelf. Read the wall first.' },
       { obj: 'drink', name: 'Buy an energy drink', at: [169.2, 1.2, -119.2] },
     ] },
@@ -66,7 +66,7 @@ export function createMissions(ctx) {
     ] },
     { id: 'explore', name: 'See it all', reward: 500000, blurb: 'Every place on the list, and a few things nobody asked you to do.', steps: [
       { test: () => VISITS.every((v) => visited().has(v.id)), name: 'Visit every place on the map', at: nearestUnvisited, prog: () => `${VISITS.filter((v) => visited().has(v.id)).length} / ${VISITS.length}` },
-      { obj: 'roof', name: 'Climb a ladder onto a roof', at: [-5.5, 9, 0] },
+      { obj: 'roof', name: 'Climb a ladder onto a roof', at: [-7.4, 1.2, 3.5], hint: 'The roof ladder is on the west wall of the reactor hall.' }, // the foot of the hall roof ladder
       { obj: 'swim', name: 'Swim in the pond', at: [POND.x, 0, POND.z] },
       { obj: 'fence', name: 'Climb a fence', at: [40, 1, 20], hint: 'Walk up to it and press Space.' },
       { obj: 'lookboth', name: 'Cross the highway on foot', at: [150, 1, -10], hint: 'Look both ways.' },
