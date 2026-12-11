@@ -42,7 +42,7 @@ const SPOTS = [
   { id: 'vault', name: 'The vault', at: [-219, 1.0, 33], r: 6, likes: 180000, cap: 'The code was 92. Obviously.' },
   { id: 'duck', name: 'The duck', at: [-36, 0, -24], r: 9, likes: 60000, cap: 'Duck.' },
   { id: 'cat', name: 'The cat', at: [9.8, 2.2, -10.25], r: 9, likes: 85000, cap: 'Cat on the transformer. It does not care.' },
-  { id: 'desk', name: 'The fuel desk', at: [237.6, 1.4, 24], r: 7, likes: 12000, cap: 'Sold a fuel assembly before lunch.' },
+  { id: 'desk', name: 'The fuel desk', at: [246.5, 1.4, 31], r: 7, likes: 12000, cap: 'Sold a fuel assembly before lunch.' },
   { id: 'store', name: 'The store', at: [170.5, 1.4, -116], r: 12, likes: 14000, cap: 'Energy drink license acquired.' },
   { id: 'plant', name: 'The plant', at: [30, 4, -20], r: 140, minY: 25, likes: 40000, cap: 'The whole plant from the air. Hard to believe it is one truckload.' },
 ];
@@ -67,30 +67,33 @@ export function createQuests(ctx) {
   const steelBlue = M.steelPaint(0x4f5a66), red = M.steelPaint(0xb8302a), green = M.steelPaint(0x2f8a4a), plantMat = M.steelPaint(0x2f6b3a);
   const canMats = [0x1fd4ff, 0xff4fa3, 0xd5ff2a, 0xffb020].map((hex) => litMat(hex, 0.9));
 
-  // ---------------------------------------------------------------- the fuel desk: a glass lobby on the west face of the tall office in the industrial park
-  const FD = { x0: 232.2, x1: 239, z0: 20.7, z1: 27.3, h: 3.3 };
+  // ---------------------------------------------------------------- the fuel desk: a glass lobby against the south face of the tall office in the industrial park
+  // (the yard between the warehouses is full of trailers; the pocket south of the tower is open ground, reached from the east)
+  const FD = { x0: 243, x1: 250, z0: 29.7, z1: 36.3, h: 3.3 };
   function buildDesk() {
     const y0 = terrainY((FD.x0 + FD.x1) / 2, (FD.z0 + FD.z1) / 2);
-    const dz0 = 23.4, dz1 = 24.6;
-    room(FD.x0, FD.x1, FD.z0, FD.z1, y0, FD.h, panel, terrazzo, ceilMat, [{ wall: 'w', a0: FD.z0 + 0.3, a1: dz0 - 0.1, y1: 2.9 }, { wall: 'w', a0: dz0, a1: dz1, y1: 2.45 }, { wall: 'w', a0: dz1 + 0.1, a1: FD.z1 - 0.3, y1: 2.9 }], 0.3);
+    const dx0 = 245.9, dx1 = 247.1;
+    room(FD.x0, FD.x1, FD.z0, FD.z1, y0, FD.h, panel, terrazzo, ceilMat, [{ wall: 's', a0: FD.x0 + 0.3, a1: dx0 - 0.1, y1: 2.9 }, { wall: 's', a0: dx0, a1: dx1, y1: 2.45 }, { wall: 's', a0: dx1 + 0.1, a1: FD.x1 - 0.3, y1: 2.9 }], 0.3);
     // curtain glass either side of the door
-    [[FD.z0 + 0.3, dz0 - 0.1], [dz1 + 0.1, FD.z1 - 0.3]].forEach(([a0, a1]) => { solid(G.box(0.06, 2.9, a1 - a0), glass, { x: FD.x0 - 0.15, y: y0 + 1.45, z: (a0 + a1) / 2 }); addBox(FD.x0 - 0.25, FD.x0 - 0.05, y0, y0 + 2.9, a0, a1); });
-    makeDoor(scene, { kind: 'swing', hinge: [FD.x0 - 0.15, y0, dz0], axis: 'z', sign: 1, width: dz1 - dz0, height: 2.4, swingSign: 1, mesh: doorLeaf(dz1 - dz0, 2.4, M.steelPaint(0x2b2f36)), label: 'Fuel desk' });
-    // the desk, a lamp, a plant, a mat, the buyer behind the counter
-    solid(G.box(0.7, 1.05, 2.6), dark, { x: FD.x1 - 1.6, y: y0 + 0.525, z: 24 }); solid(G.box(0.9, 0.05, 2.8), whitePaint, { x: FD.x1 - 1.6, y: y0 + 1.07, z: 24 }); addBox(FD.x1 - 2.05, FD.x1 - 1.15, y0, y0 + 1.1, 22.7, 25.3);
-    solid(G.cyl(0.04, 0.5, 8), galv, { x: FD.x1 - 1.5, y: y0 + 1.35, z: 25.0 }); solid(G.box(0.3, 0.14, 0.3), lit, { x: FD.x1 - 1.5, y: y0 + 1.6, z: 25.0 });
-    solid(G.cyl(0.26, 0.5, 10), M.ceramic(0x8a6a4a), { x: FD.x0 + 0.7, y: y0 + 0.25, z: FD.z1 - 0.7 }); solid(G.sphere(0.5, 10), plantMat, { x: FD.x0 + 0.7, y: y0 + 0.95, z: FD.z1 - 0.7 });
-    solid(G.box(2.2, 0.02, 1.4), M.steelPaint(0x222428), { x: FD.x0 + 1.4, y: y0 + 0.11, z: 24 });
-    lampBox(FD.x0 + 2.2, y0 + FD.h - 0.06, 24, 1.6, 0xfff1dc); lampBox(FD.x1 - 2.0, y0 + FD.h - 0.06, 24, 1.6, 0xfff1dc); light(FD.x0 + 3.2, y0 + 2.9, 24, 0xfff1dc, 8, 12);
+    [[FD.x0 + 0.3, dx0 - 0.1], [dx1 + 0.1, FD.x1 - 0.3]].forEach(([a0, a1]) => { solid(G.box(a1 - a0, 2.9, 0.06), glass, { x: (a0 + a1) / 2, y: y0 + 1.45, z: FD.z1 + 0.15 }); addBox(a0, a1, y0, y0 + 2.9, FD.z1 + 0.05, FD.z1 + 0.25); });
+    makeDoor(scene, { kind: 'swing', hinge: [dx0, y0, FD.z1 + 0.15], axis: 'x', sign: 1, width: dx1 - dx0, height: 2.4, swingSign: -1, mesh: doorLeaf(dx1 - dx0, 2.4, M.steelPaint(0x2b2f36)), label: 'Fuel desk' });
+    // the desk along the north wall, a lamp, a plant, a mat, the buyer behind the counter facing the door
+    solid(G.box(2.6, 1.05, 0.7), dark, { x: 246.5, y: y0 + 0.525, z: FD.z0 + 1.6 }); solid(G.box(2.8, 0.05, 0.9), whitePaint, { x: 246.5, y: y0 + 1.07, z: FD.z0 + 1.6 }); addBox(245.2, 247.8, y0, y0 + 1.1, FD.z0 + 1.15, FD.z0 + 2.05);
+    solid(G.cyl(0.04, 0.5, 8), galv, { x: 247.5, y: y0 + 1.35, z: FD.z0 + 1.5 }); solid(G.box(0.3, 0.14, 0.3), lit, { x: 247.5, y: y0 + 1.6, z: FD.z0 + 1.5 });
+    solid(G.cyl(0.26, 0.5, 10), M.ceramic(0x8a6a4a), { x: FD.x1 - 0.7, y: y0 + 0.25, z: FD.z1 - 0.7 }); solid(G.sphere(0.5, 10), plantMat, { x: FD.x1 - 0.7, y: y0 + 0.95, z: FD.z1 - 0.7 });
+    solid(G.box(1.4, 0.02, 2.2), M.steelPaint(0x222428), { x: 246.5, y: y0 + 0.11, z: FD.z1 - 1.4 });
+    lampBox(246.5, y0 + FD.h - 0.06, FD.z0 + 2.2, 1.6, 0xfff1dc); lampBox(246.5, y0 + FD.h - 0.06, FD.z1 - 2.0, 1.6, 0xfff1dc); light(246.5, y0 + 2.9, 33, 0xfff1dc, 8, 12);
     // the company sign behind the desk, and the price board you can read
     const face = canvasFace(1024, 512, (g) => { g.fillStyle = '#14161a'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#4fe0a8'; g.fillRect(64, 150, 14, 212); g.fillStyle = '#fffcf4'; g.font = '700 92px Inter, Aspekta, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText('KESTREL', 110, 200); g.fillText('REACTOR CO.', 110, 300); g.fillStyle = '#9a9b9f'; g.font = '500 40px Inter, Aspekta, system-ui, sans-serif'; g.fillText('FUEL PROCUREMENT DESK  ·  BY APPOINTMENT ONLY', 110, 410); }, { emissive: 0.25 });
-    scenery(new THREE.PlaneGeometry(3.6, 1.8), face, { x: FD.x1 - 0.18, y: y0 + 2.1, z: 24, ry: -Math.PI / 2, cast: false });
-    plaque(FD.x1 - 0.17, y0 + 1.55, 26.6, -Math.PI / 2, 'We buy', ['Uranium ore · $40 a cart', 'Yellowcake · $900 a drum', 'HALEU · $12,000 a canister', 'Fuel assembly · $80,000', 'Cash on the spot. No questions. Some paperwork.'], 1.3);
+    scenery(new THREE.PlaneGeometry(3.6, 1.8), face, { x: 246.5, y: y0 + 2.1, z: FD.z0 + 0.18, cast: false });
+    plaque(FD.x1 - 0.17, y0 + 1.55, 33.0, -Math.PI / 2, 'We buy', ['Uranium ore · $40 a cart', 'Yellowcake · $900 a drum', 'HALEU · $12,000 a canister', 'Fuel assembly · $80,000', 'Cash on the spot. No questions. Some paperwork.'], 1.3);
     const r = buildRig({ ...rigMats(), hivis: M.shirt(), hat: new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9 }) }, G, { hat: false });
-    r.root.visible = true; r.root.position.set(FD.x1 - 0.85, y0, 24); r.root.rotation.y = -Math.PI / 2; poseRig(r, 0, 0); r.armL.rotation.x = r.armR.rotation.x = -0.6; r.foreL.rotation.x = r.foreR.rotation.x = -1.1; scene.add(r.root);
+    r.root.visible = true; r.root.position.set(246.5, y0, FD.z0 + 0.85); r.root.rotation.y = 0; poseRig(r, 0, 0); r.armL.rotation.x = r.armR.rotation.x = -0.6; r.foreL.rotation.x = r.foreR.rotation.x = -1.1; scene.add(r.root);
     r.root.traverse((o) => { if (o.isMesh) { o.userData.use = 'sell'; o.userData.name = 'Fuel buyer'; occluders.push(o); } });
-    addBox(FD.x1 - 1.15, FD.x1 - 0.5, y0, y0 + 1.8, 23.6, 24.4);
+    addBox(246.1, 246.9, y0, y0 + 1.8, FD.z0 + 0.5, FD.z0 + 1.15);
     HARD.push([FD.x0 - 0.5, FD.x1 + 0.5, FD.z0 - 0.5, FD.z1 + 0.5]); INDOORS.push([FD.x0, FD.x1, FD.z0, FD.z1]);
+    // a paved path from the open ground east of the tower to the door
+    solid(G.box(18, 0.05, 2.4), asphalt, { x: FD.x1 + 8, y: y0 + 0.02, z: FD.z1 + 1.6 }); solid(G.box(6, 0.05, 3), asphalt, { x: 246.5, y: y0 + 0.02, z: FD.z1 + 1.6 });
   }
 
   // ---------------------------------------------------------------- the store: a roadside shop at the edge of town, east of the highway

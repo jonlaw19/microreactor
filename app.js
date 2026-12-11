@@ -2638,6 +2638,7 @@ const keys = new Set();
 addEventListener('keydown', (ev) => {
   const typing = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
   if (ev.key === 'Escape' && walk.active && window.MR?.map?.open) { window.MR.map.show(false); return; }
+  if (ev.key === 'Escape' && (quests.state.examOpen || quests.state.feedOpen)) { quests.closeExam(); quests.closeFeed(); return; }
   if (ev.key === 'Escape' && walk.active) { ui.results.classList.remove('open'); ui.help.classList.add('hidden'); closeMenus(); if (walk.state.frozen) { walk.state.frozen = false; if (!ph.panel.classList.contains('hidden')) $('#btnPhysics').click(); } else if (!ui.card.classList.contains('hidden')) deselect(); else if (document.pointerLockElement !== canvas) exitWalk(); return; }
   if (ev.key === 'Escape') { ui.results.classList.remove('open'); ui.help.classList.add('hidden'); closeMenus(); if (tour) stopTour(); else if (startup) stopStartup(); else deselect(); ui.search.blur(); return; }
   if (typing || walk.active || window.MR?.cine?.active) return;
@@ -3425,7 +3426,8 @@ OBJECTIVES.splice(4, 0, { id: 'badge', name: 'Take a visitor badge at the gateho
 OBJECTIVES.push({ id: 'drive', name: 'Drive the pickup' }, { id: 'fly', name: 'Fly the aircraft over the plant' }, { id: 'bail', name: 'Bail out with the parachute' });
 OBJECTIVES.push(...secrets.objectives, ...quests.objectives); // hidden until the first one is found
 // locks: the control room wants the badge, the reactor hall wants the code from the gatehouse notice board
-(Array.isArray(SETTINGS.inventory) ? SETTINGS.inventory : []).forEach((k) => walk.grant(k));
+// keys and the vial come back on the next visit; tools do not, so a fresh visit never starts with a pickaxe in hand
+(Array.isArray(SETTINGS.inventory) ? SETTINGS.inventory : []).filter((k) => k !== 'pickaxe').forEach((k) => walk.grant(k));
 { const hall = WORLD.doors.find((d) => d.label === 'Reactor hall door'); if (hall) hall.lock = 'code'; if (walk.has('badge') && interiors.badge) { interiors.badge.visible = false; if (interiors.badgeTray) delete interiors.badgeTray.userData.item; } }
 const KEYPAD_CODE = '883';
 const HALL_KEYPAD = { code: KEYPAD_CODE, title: 'Reactor hall · keypad', hint: 'Enter the three-digit code. The hint is on the gatehouse notice board.', wrong: 'Not that one. Sodium boils at a round number of degrees, plus a bit.', key: 'code', objective: 'code', ok: 'the hall door is open to you' };

@@ -520,7 +520,6 @@ export function createSecrets(ctx) {
     if (S.assembly) S.assembly.visible = st.fuel > 0;
     if (S.pick) S.pick.visible = S.pickBox.visible = !H.walk?.has('pickaxe');
     if (S.vial) S.vial.visible = S.vialBox.visible = !H.walk?.has('vial');
-    if (S.hand) S.hand.visible = !!H.walk?.has('pickaxe');
     const parts = []; if (st.ore) parts.push(`${st.ore} ore`); if (st.cake) parts.push(`${st.cake} yellowcake`); if (st.haleu) parts.push(`${st.haleu} HALEU`); if (st.fuel) parts.push(`${st.fuel} fuel assembl${st.fuel > 1 ? 'ies' : 'y'}`);
     if (H.stockEl) { H.stockEl.textContent = parts.join(' · '); H.stockEl.classList.toggle('hidden', !parts.length); }
     H.save?.('stock', { ...st });
@@ -554,7 +553,7 @@ export function createSecrets(ctx) {
       if (!walk.has('pickaxe')) { toast('You need a pickaxe. There is one in the tool shed by the portal.'); return true; }
       n.hits--; audio.footstep(true); n.flash = 1;
       if (n.hits > 0) { toast(`<b>Chip</b> · ${n.hits} more swing${n.hits > 1 ? 's' : ''}`); n.crystals[n.crystals.length - n.hits - 1].visible = false; return true; }
-      n.crystals.forEach((c) => { c.material = oreDead; c.visible = true; }); st.ore++; refreshStock(); toast('<b>Uranium ore</b> · one cart load. The mill is down the track.', true); audio.click(); objectives.complete('pick'); return true;
+      n.crystals.forEach((c) => { c.material = oreDead; c.visible = true; }); n.deadAt = performance.now(); st.ore++; refreshStock(); toast('<b>Uranium ore</b> · one cart load. The mill is down the track.', true); audio.click(); objectives.complete('pick'); return true;
     }
     if (t.use === 'mill') {
       if (st.ore < 3) { toast(`The mill needs three ore. You have ${st.ore}.`); return true; }
@@ -590,7 +589,13 @@ export function createSecrets(ctx) {
     if (S.run) { S.run.t += dt; if (S.run.t >= S.run.dur) { S.run = null; S.stock.haleu++; refreshStock(); H.toast?.('<b>HALEU canister</b> · 19.75 % U-235, sealed. The fuel bench is at the far end of the hall.', true); H.audio?.click(); H.objectives?.complete('enrich'); } }
     if (S.feedGauge && player && Math.hypot(player.x - 3, player.z + 217) < 30) { const f = S.run ? S.run.t / S.run.dur : 0; S.feedGauge.draw('Cascade', S.run ? (0.7 + 19.05 * f).toFixed(2) : S.stock.haleu ? '19.75' : '0.00', '% U-235', S.run ? `Stage ${Math.min(34, 1 + Math.floor(f * 34))} of 34` : S.stock.haleu ? 'Product sealed' : 'Idle · feed a drum', f, !!S.run); }
     if (S.fabGauge && player && Math.hypot(player.x + 30, player.z + 210) < 30) S.fabGauge.draw('Fuel bench', String(S.stock.fuel), 'assemblies', S.stock.haleu ? 'HALEU on hand' : 'Waiting for HALEU', undefined, false);
-    for (const n of S.nodes) if (n.flash > 0) { n.flash = Math.max(0, n.flash - dt * 4); n.group.scale.setScalar(1 + n.flash * 0.08); }
+    for (const n of S.nodes) {
+      if (n.flash > 0) { n.flash = Math.max(0, n.flash - dt * 4); n.group.scale.setScalar(1 + n.flash * 0.08); }
+      // a worked-out face grows new crystals after four minutes, so the chain never dead-ends
+      if (n.hits <= 0 && n.deadAt && performance.now() - n.deadAt > 240000) { n.hits = 3; n.deadAt = 0; n.crystals.forEach((c) => { c.material = ore; c.visible = true; }); n.flash = 1; }
+    }
+    // the pickaxe shows in the hand only around the mine; everywhere else it rides in the pack
+    if (S.hand) S.hand.visible = !!H.walk?.has('pickaxe') && !!player && Math.hypot(player.x - MINE.cx, player.z - MINE.cz) < 70;
     if (S.portFlash > 0 && S.portLid) { S.portFlash = Math.max(0, S.portFlash - dt * 0.6); S.portLid.position.y = MOD_Y + 0.51 + Math.sin(S.portFlash * Math.PI) * 0.35; }
     if (S.pool) { cherenkov.emissiveIntensity = 0.5 + 0.12 * Math.sin(t * 1.7) + 0.05 * Math.sin(t * 5.3); cherenkov.normalMap.offset.set(t * 0.02, t * 0.013); }
     if (S.oldLamp) S.oldLamp.material.color.setHex(Math.floor(t * 0.7) % 2 ? 0xff3a2a : 0x3a0a0a);
