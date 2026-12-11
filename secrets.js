@@ -608,5 +608,5 @@ export function createSecrets(ctx) {
     if (rig?.foreR) { const g = new THREE.Group(); g.position.set(0, -0.3, 0); g.rotation.set(0.3, 0, 0); rig.foreR.add(g); scenery(G.cyl(0.02, 0.8, 8), timber, { parent: g, y: -0.4, cast: false }); scenery(G.box(0.44, 0.05, 0.05), dark, { parent: g, y: -0.78, cast: false }); S.hand = g; g.visible = false; }
     refreshStock();
   }
-  return { objectives: OBJ, vaultKeypad: VAULT_KEYPAD, label, interact, update, bind, refreshStock, state: S, places: { mine: MINE, mill: MILL, enrichment: ENR, bunker: BK } };
+  return { objectives: OBJ, vaultKeypad: VAULT_KEYPAD, label, interact, update, bind, refreshStock, state: S, places: { mine: MINE, mill: MILL, enrichment: ENR, bunker: BK }, helpers: { solid, flush, room, canvasFace, sign, plaque, pickable, hitbox, light, lampBox } };
 }

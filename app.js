@@ -24,6 +24,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { createCine, INTRO_SCRIPT } from './cine.js';
 import { createMap, createObjectives } from './map.js';
 import { createSecrets } from './secrets.js';
+import { createQuests } from './quests.js';
 
 // ------------------------------------------------------------------ setup
 const $ = (s) => document.querySelector(s);
@@ -562,7 +563,7 @@ function litMat(hex = LIT_HEX, k = 1.9) { return new THREE.MeshBasicMaterial({ c
 /** Register a soft halo billboard at a fixture: position, radius in metres, colour. Drawn as one Points mesh after the world is built. */
 function halo(x, y, z, r = 1.6, hex = 0xffd9a4) { HALOS.push([x, y, z, r, hex]); }
 // flat pads: [x0, x1, z0, z1, blend]. The plant site, the industrial park across the highway, the farmstead.
-const FLATS = [[-24, 74, -78, 30, 26], [172, 250, -24, 86, 14], [-150, -96, 92, 136, 12], [76, 141, -64, 4, 10], [-70, 150, 34, 76, 16], [168, 240, 128, 178, 14], [-45, 22, -236, -195, 14], [-248, -194, -4, 52, 14]]; // the airfield, then the hidden places: mine, enrichment hall, bunker
+const FLATS = [[-24, 74, -78, 30, 26], [172, 250, -24, 86, 14], [-150, -96, 92, 136, 12], [76, 141, -64, 4, 10], [-70, 150, 34, 76, 16], [168, 240, 128, 178, 14], [-45, 22, -236, -195, 14], [-248, -194, -4, 52, 14], [158, 186, -132, -100, 10]]; // the airfield, then the hidden places: mine, enrichment hall, bunker, and the store pad at the edge of town
 const NO_GRASS = [[168, 254, -28, 90], [-152, -94, 90, 138], [76, 141, -64, 4], [-62, 142, 38, 58], [16, 56, 54, 72], [138, 162, -335, 335], [64, 142, 12, 21], [95, 250, -225, -40], [-250, -120, -210, -110], [-100, -30, 110, 200], [-98, -14, 108, 122], [160, 178, 20, 52]];
 function terrainY(x, z) {
   let outside = 1;
@@ -2020,7 +2021,7 @@ const outskirts = { cars: null, rotors: null, beacons: null };
     // one tile of the facade texture = 4 window bays (12 m) by 4 floors (14 m); the shader scales the UVs by instance size
     const mat = facadeMat(texTown, [1, 1], 0xffffff, 0.8); mat.userData.uvScale = [12, 14]; uvScaleMats.push(mat);
     const im = new THREE.InstancedMesh(geo, mat, n), caps = new THREE.InstancedMesh(geo, dark, n);
-    for (let i = 0; i < n; i++) { const a = THREE.MathUtils.degToRad(-62 + rnd() * 50), r = 212 + rnd() * 36; const x = Math.cos(a) * r, z = Math.sin(a) * r; const w = 7 + rnd() * 11, d = 7 + rnd() * 11, h = 3.5 + Math.pow(rnd(), 3) * 26, y = terrainY(x, z) - 0.6; q.setFromAxisAngle(up, (rnd() - 0.5) * 0.3); im.setMatrixAt(i, m.compose(pv.set(x, y, z), q, sc.set(w, h, d))); caps.setMatrixAt(i, m.compose(pv.set(x, y + h, z), q, sc.set(w + 0.3, 0.4, d + 0.3))); im.setColorAt(i, new THREE.Color().setHSL(0.08, 0.1, 0.45 + rnd() * 0.35)); }
+    for (let i = 0; i < n; i++) { let a, r, x, z; do { a = THREE.MathUtils.degToRad(-62 + rnd() * 50); r = 212 + rnd() * 36; x = Math.cos(a) * r; z = Math.sin(a) * r; } while (x < 196 && z > -140 && z < -92); /* the store at the edge of town keeps a clear block */ const w = 7 + rnd() * 11, d = 7 + rnd() * 11, h = 3.5 + Math.pow(rnd(), 3) * 26, y = terrainY(x, z) - 0.6; q.setFromAxisAngle(up, (rnd() - 0.5) * 0.3); im.setMatrixAt(i, m.compose(pv.set(x, y, z), q, sc.set(w, h, d))); caps.setMatrixAt(i, m.compose(pv.set(x, y + h, z), q, sc.set(w + 0.3, 0.4, d + 0.3))); im.setColorAt(i, new THREE.Color().setHSL(0.08, 0.1, 0.45 + rnd() * 0.35)); }
     im.instanceColor.needsUpdate = true; far(im); far(caps);
     const tx = 195, tz = -150, ty = terrainY(tx, tz);
     far(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 22, 8).translate(tx, ty + 11, tz), galv));
@@ -3141,6 +3142,8 @@ let indoorsF = 0, prevScram = false;
 
 // ------------------------------------------------------------------ life: workers on routes, seated operators, birds, moths
 const rigMats = () => ({ hivis: M.hivis(), denim: M.denim(), skin: M.skin(), shirt: M.shirt(), reflect: M.reflect(), boot: M.boot(), hat: M.ceramic(0xf2e9c8), lamp: new THREE.MeshBasicMaterial({ color: 0x555555 }) });
+// things to do with what the hidden places give you: a fuel buyer, a store with an exam, a camera and a feed, traffic that hits
+const quests = createQuests({ scene, M, G, mat, scenery, addBox, addSurf, makeDoor, doorLeaf, terrainY, litMat, TX, withSet, occluders, INDOORS, HARD, rigMats, helpers: secrets.helpers, secrets, dc: { HX0: -4, HX1: 44, HZ0: -66, HZ1: -44, HH: HH_W }, traffic: outskirts.cars, roadCar: movers.car });
 const npcs = [];
 (function buildLife() {
   const mats = rigMats();
@@ -3277,7 +3280,7 @@ const _hl = new THREE.Vector3(), _crPos = new THREE.Vector3(40, 2, 9.6); let crT
 const hudEl = { root: $('#walkHud'), prompt: $('#wPrompt'), target: $('#wTarget'), reticle: $('#wReticle'), joy: $('#wJoy'), knob: $('#wKnob'), view: $('#wView'), keys: $('#wKeys') };
 // the key legend follows what you are doing: on foot, at the wheel, or at the stick
 const KEY_LEGEND = {
-  foot: [['W S', 'walk'], ['A D', 'turn'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'use'], ['V', 'view'], ['M', 'map'], ['L', 'lamp'], ['Esc', 'exit']],
+  foot: [['W S', 'walk'], ['A D', 'turn'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'use'], ['V', 'view'], ['C', 'photo'], ['X', 'feed'], ['M', 'map'], ['L', 'lamp'], ['Esc', 'exit']],
   pickup: [['W S', 'drive'], ['A D', 'steer'], ['V', 'cab'], ['H', 'horn'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
   plane: [['W S', 'throttle'], ['A D', 'bank'], ['Space ↑', 'climb'], ['↓', 'dive'], ['V', 'cockpit'], ['P', 'bail out'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
   chute: [['A D', 'steer'], ['W', 'speed'], ['S', 'flare'], ['M', 'map'], ['Esc', 'exit']],
@@ -3294,7 +3297,7 @@ const hud = {
     else if (t.console) { hudEl.target.textContent = 'Operator console'; hudEl.prompt.textContent = walk.state.frozen ? 'Esc · leave console' : 'Operate' + (isTouch ? ' · tap' : ' · E'); }
     else if (t.npc !== undefined) { hudEl.target.textContent = 'Plant worker'; hudEl.prompt.textContent = 'Talk' + (isTouch ? ' · tap' : ' · E'); }
     else if (t.item) { hudEl.target.textContent = { badge: 'Visitor badge', pickaxe: 'Pickaxe', vial: 'Sample vial' }[t.item] || t.item; hudEl.prompt.textContent = 'Take' + (isTouch ? ' · tap' : ' · E'); }
-    else if (t.use) { const [name, verb] = secrets.label(t); hudEl.target.textContent = name; hudEl.prompt.textContent = verb + (isTouch ? ' · tap' : ' · E'); }
+    else if (t.use) { const [name, verb] = quests.label(t) || secrets.label(t); hudEl.target.textContent = name; hudEl.prompt.textContent = verb + (isTouch ? ' · tap' : ' · E'); }
     else if (t.vehicle) { hudEl.target.textContent = t.vehicle.name; hudEl.prompt.textContent = (t.vehicle.type === 'plane' ? 'Fly' : 'Drive') + (isTouch ? ' · tap' : ' · E'); }
     else if (t.part && R[t.part]) { hudEl.target.textContent = R[t.part].def.name; hudEl.prompt.textContent = 'Inspect' + (isTouch ? ' · tap' : ' · E'); }
   },
@@ -3345,6 +3348,7 @@ const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, 
     if (t.console) { if (document.pointerLockElement === canvas) document.exitPointerLock(); if (ph.panel.classList.contains('hidden')) $('#btnPhysics').click(); walk.state.frozen = true; audio.click(); hudEl.prompt.textContent = 'Esc · leave console'; objectives.complete('console'); }
     if (t.npc !== undefined) speak(t.npc);
     if (secrets.interact(t)) return;
+    if (quests.interact(t)) return;
     if (t.item === 'badge') { walk.grant('badge'); saveSetting('inventory', [...walk.state.inventory]); if (interiors.badge) interiors.badge.visible = false; if (interiors.badgeTray) delete interiors.badgeTray.userData.item; toast('<b>Visitor badge</b> · welcome on site', true); audio.click(); objectives.complete('badge'); }
     if (t.locked) { if (t.locked.lock === 'badge') toast('Locked. Visitor badges are on the gatehouse counter.'); else if (t.locked.lock === 'vault') openKeypad(t.locked, secrets.vaultKeypad); else openKeypad(t.locked); }
   },
@@ -3360,6 +3364,7 @@ const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, 
     else { audio.engine(true, v.type === 'plane' ? 0.35 + v.throttle * 0.9 : Math.abs(v.speed) / 13); if (v.bump) { v.bump = 0; audio.footstep(true); } if (v.type === 'plane' && v.airborne && v.y - terrainY(v.x, v.z) > 30 && Math.hypot(v.x - 20, v.z + 20) < 130) objectives.complete('fly'); }
   },
   onKey(k) {
+    if (quests.onKey(k)) return;
     if (k === 'm') toggleMap();
     else if (k === 'l') { lampOn = !lampOn; toast(lampOn ? 'Headlamp on' : 'Headlamp off'); }
     else if (k === 'p') walk.bailOut?.();
@@ -3418,7 +3423,7 @@ const OBJECTIVES = [
 ];
 OBJECTIVES.splice(4, 0, { id: 'badge', name: 'Take a visitor badge at the gatehouse' }, { id: 'code', name: 'Open the reactor hall keypad' });
 OBJECTIVES.push({ id: 'drive', name: 'Drive the pickup' }, { id: 'fly', name: 'Fly the aircraft over the plant' }, { id: 'bail', name: 'Bail out with the parachute' });
-OBJECTIVES.push(...secrets.objectives); // hidden until the first one is found
+OBJECTIVES.push(...secrets.objectives, ...quests.objectives); // hidden until the first one is found
 // locks: the control room wants the badge, the reactor hall wants the code from the gatehouse notice board
 (Array.isArray(SETTINGS.inventory) ? SETTINGS.inventory : []).forEach((k) => walk.grant(k));
 { const hall = WORLD.doors.find((d) => d.label === 'Reactor hall door'); if (hall) hall.lock = 'code'; if (walk.has('badge') && interiors.badge) { interiors.badge.visible = false; if (interiors.badgeTray) delete interiors.badgeTray.userData.item; } }
@@ -3489,6 +3494,7 @@ function toggleMap() {
 }
 $('#wMapBtn').addEventListener('click', () => toggleMap());
 secrets.bind({ walk, walkLights, toast, audio, objectives, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), stockEl: $('#wStock'), stock: SETTINGS.stock });
+quests.bind({ walk, camera, toast, audio, objectives, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), cashEl: $('#wCash'), buzzEl: $('#wBuzz'), saved: { cash: SETTINGS.cash, posts: SETTINGS.posts, hits: SETTINGS.hits, drinks: SETTINGS.drinks } });
 function travelTo(place) {
   if (!walk.active) return;
   if (walk.state.vehicle) walk.exitVehicle();
@@ -3790,7 +3796,7 @@ function animate() {
   updateLife(dt, t); updateLight(dt, t);
   { const inside = walk.active && inRect(INDOORS, walk.state.pos.x, walk.state.pos.z); indoorsF += ((inside ? 1 : 0) - indoorsF) * Math.min(1, dt * 3); audio.state.indoors = indoorsF;
     if (walk.active) { walk.setInside(inside && !walk.state.ladder && !walk.state.vehicle); if (now - objT > 500 && !walk.state.vehicle) { objT = now; objectives.check(walk.state.pos); } } } // on foot only: a fly-over is not a roof climb
-  siteMap.tick(now); updateSpeech(now); updateGauges(now); secrets.update(dt, t, walk.active ? walk.state.pos : null);
+  siteMap.tick(now); updateSpeech(now); updateGauges(now); secrets.update(dt, t, walk.active ? walk.state.pos : null); quests.update(dt, walk);
   if (mapFroze && !siteMap.open) { mapFroze = false; walk.state.frozen = false; }
   if (sim.scram && !prevScram) { audio.scramAlarm(); const t0 = SETTINGS.lastScram || SETTINGS.since || Date.now(); saveSetting('scramRecord', Math.max(SETTINGS.scramRecord || 0, Math.floor((Date.now() - t0) / 86400000))); saveSetting('lastScram', Date.now()); } prevScram = sim.scram;
   audio.update(dt, { elec: sim.elec, spin, gens: sim.gens });
@@ -3801,6 +3807,7 @@ function animate() {
   if (!walk.active && !cine.active && !attract.on) { updateHover(now); updateLabels(now); }
 
   if (composer) { if (gtao) gtao.enabled = !walk.active; aoCam.position.copy(camera.position); aoCam.quaternion.copy(camera.quaternion); aoCam.updateMatrixWorld(); composer.render(); } else renderer.render(scene, camera);
+  quests.afterRender(renderer.domElement);
   labelRenderer.render(scene, camera);
   drawLeaders(t);
 }
@@ -3816,4 +3823,4 @@ requestAnimationFrame(() => requestAnimationFrame(() => { ui.loading.classList.a
 let introAutoT = null;
 $('#enterAlt')?.addEventListener('click', () => clearTimeout(introAutoT)); $('#enterBtn')?.addEventListener('click', () => clearTimeout(introAutoT));
 if (texPending.length) setTimeout(() => { try { texPending.forEach(([key, set]) => TXG.writeTextureCache(texCache.db, key, TXG.serializeSet(set))); } catch (e) { /* ignore */ } }, 600);
-window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, THREE };
+window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, quests, THREE };
