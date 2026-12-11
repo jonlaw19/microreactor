@@ -69,12 +69,12 @@
     <div class="introBox">
       <div class="eyebrow"><span class="dot"></span>microreactors.org · interactive 3D</div>
       <h1 id="introTitle">How a microreactor works</h1>
-      <p class="introLead">A 60-second flight over a sodium-cooled microreactor, the data center it powers, and the town around them. Then the plant is yours: cut it open, run its physics, and walk the site.</p>
-      <div class="introRow">
-        <button id="enterBtn" class="enter" type="button" disabled><span class="dot dot--dashed"></span><span class="enterTxt">Preparing the plant</span></button>
-        <div class="introStatus"><div class="introBar"><i id="introBarFill"></i></div><span id="introStep">Weathering materials</span></div>
+      <p class="introLead">A nuclear plant you can walk through. Learn it first, or go straight in.</p>
+      <div class="introChoice">
+        <button id="enterBtn" class="choice choice--learn" type="button" disabled><span class="choiceTitle"><span class="dot dot--dashed"></span><span class="enterTxt">Preparing the plant</span></span><span class="choiceSub">Watch the 60-second film, then walk through the reactor part by part</span></button>
+        <button id="enterAlt" class="choice choice--play" type="button" disabled><span class="choiceTitle"><span class="dot"></span><span class="altTxt">Free play</span></span><span class="choiceSub">Enter the world</span></button>
       </div>
-      <p class="introNote"><button id="enterAlt" class="linkBtn" type="button">Skip to the site</button><span>Drag to orbit · Click a part · <b>Walk</b> to go on foot</span><span>Sound is off until you turn it on</span></p>
+      <div class="introStatus"><div class="introBar"><i id="introBarFill"></i></div><span id="introStep">Weathering materials</span></div>
       <div id="introFail" class="hidden"><p>The 3D view could not start in this browser. You can still read the full guide.</p><button id="introGuide" class="tbtn" type="button">Read the guide</button></div>
     </div>
   </div>
@@ -366,6 +366,15 @@
     <div id="tip" class="hidden"></div>
 
   <!-- Tour / start-up banner -->
+  <!-- the lesson: after the film, the reactor part by part, Next by Next, then free play -->
+  <div id="lesson" class="hidden" role="group" aria-label="Lesson">
+    <span class="dot"></span>
+    <span id="lessonStep" class="lsStep">Step 1 of 15</span>
+    <span id="lessonName" class="lsName"></span>
+    <button id="lessonPrev" class="tbtn" type="button">Back</button>
+    <button id="lessonNext" class="tbtn lsNext" type="button">Next</button>
+    <button id="lessonX" class="xbtn" type="button" aria-label="Leave the lesson">✕</button>
+  </div>
   <div id="tourBar" class="hidden">
     <span class="dot dot--dashed"></span>
     <span id="tourText"></span>

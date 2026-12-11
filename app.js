@@ -16,7 +16,7 @@ import { createSim, P_THERMAL_MW, P_ELECTRIC_MW } from './physics.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TXG from './textures.js';
-import { WORLD, PLAYER, addBox, addCyl, addRing, addSurf, addRamp, addDisc, addLadder, boxesFromMesh, makeDoor, createWalk, buildRig, poseRig } from './walk.js';
+import { WORLD, PLAYER, addBox, addCyl, addRing, addSurf, addRamp, addDisc, addLadder, addUnderground, boxesFromMesh, makeDoor, createWalk, buildRig, poseRig } from './walk.js';
 import { createAudio } from './audio.js';
 import { createAnalytics } from './analytics.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -2577,7 +2577,7 @@ function deselect() {
 $('#cardClose').addEventListener('click', deselect);
 $('#btnFly').addEventListener('click', () => selected && flyToPart(R[selected]));
 $('#btnIsolate').addEventListener('click', () => { xray = !xray; applyXray(); });
-$('#btnNext').addEventListener('click', () => { const i = TOUR.indexOf(selected); select(TOUR[(i + 1) % TOUR.length], { fly: true }); });
+$('#btnNext').addEventListener('click', () => { if (typeof lesson !== 'undefined' && lesson) { $('#lessonNext').click(); return; } const i = TOUR.indexOf(selected); select(TOUR[(i + 1) % TOUR.length], { fly: true }); });
 
 let resIdx = -1;
 function doSearch(q) {
@@ -3137,7 +3137,7 @@ const HARD = [[-8, 14, -8, 8], [-5, 67, 13, 19], [-12, 54, -69, -33], [33, 47, 6
 const INDOORS = [[-6.5, 12.5, -6, 6], [33, 47, 6.9, 12.3], [-4, 44, -66, -44], [18, 30, 5.1, 11.3], [62.9, 66.1, 9.9, 12.9], [111, 125, -30, -14], [82, 94, -55, -45], [44, 52, -58, -46]];
 const inRect = (list, x, z) => list.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
 // hidden places: the fuel chain, the bunker reactor, the server halls. Built here so their materials get shadows and their lamps get halos.
-const secrets = createSecrets({ scene, M, G, mat, scenery, addBox, addCyl, addRing, addSurf, makeDoor, doorLeaf, terrainY, halo, litMat, TX, withSet, tiled, texChainlink, occluders, INDOORS, HARD, DETAIL, rig, wetMats, MOD_Y, POND, BGU, movers,
+const secrets = createSecrets({ scene, M, G, mat, scenery, addBox, addCyl, addRing, addSurf, addUnderground, makeDoor, doorLeaf, terrainY, halo, litMat, TX, withSet, tiled, texChainlink, occluders, INDOORS, HARD, DETAIL, rig, wetMats, MOD_Y, POND, BGU, movers,
   dc: { HX0: -4, HX1: 44, HZ0: -66, HZ1: -44, HH: HH_W, walls: [10.75, 20.55], aisles: [[-46.6, -44.3], [-51.6, -50.4], [-56.6, -55.4], [-61.6, -60.4]] } });
 let indoorsF = 0, prevScram = false;
 
@@ -3712,20 +3712,44 @@ const ATTRACT_LAP = 9.0;
 const attract = { on: false, t: 0 };
 function startAttract() { if (attract.on || entered || SKIP_INTRO || !movers.plane) return; attract.on = true; attract.t = 1.0; setGolden(1, true); setCut(0); poseFlyover((attract.t / ATTRACT_LAP) % 1, 0); camTween = null; controls.autoRotate = false; $('#intro')?.classList.add('live'); }
 function stopAttract({ keepGolden = false } = {}) { if (!attract.on) return; attract.on = false; if (!keepGolden) { setGolden(0, true); parkAircraft(); setCut(55, true); } }
-function enterSite({ tour = false } = {}) {
-  if (tour) { startIntro({ then: location.hash && !WANT_TOUR ? applyHash : null }); return; }
+function enterSite({ tour = false, play = false } = {}) {
+  if (tour) { startIntro({ then: startLesson }); return; } // Learn: the film, then the lesson, whatever the URL hash says
   if (entered) return; entered = true;
   const intro = $('#intro'); if (intro) intro.classList.add('out'); document.body.classList.remove('intro-open');
   stopAttract();
-  if (!location.hash) setTimeout(() => flyTo(HOME_POS, HOME_TGT, 4200), 150); else setTimeout(applyHash, 200);
+  if (play) { saveSetting('introSeen', true); setTimeout(() => { if (!walk.active) enterWalk(); }, 350); analytics.event('play'); }
+  else if (!location.hash) setTimeout(() => flyTo(HOME_POS, HOME_TGT, 4200), 150); else setTimeout(applyHash, 200);
   if (SETTINGS.sound) audio.toggle(true).then((on) => $('#soundBtn').classList.toggle('on', on));
   analytics.event('enter');
 }
+// ---- the lesson: after the film, the reactor part by part. Next flies to the next part and opens its card; the last step enters free play.
+const LESSON = ['building', 'shield', 'vessel', 'sodium', 'core', 'assemblies', 'pins', 'drums', 'rods', 'pumps', 'ihx', 'dhr', 'pcu', 'cooler', 'dchall'].filter((id) => R[id]);
+let lesson = null;
+function startLesson() {
+  if (!LESSON.length) return;
+  stopTour(); stopStartup(); if (walk.active) exitWalk(); closeMenus();
+  lesson = { i: 0 }; $('#lesson').classList.remove('hidden'); controls.autoRotate = false; clearTimeout(idleT);
+  analytics.event('lesson'); lessonStep();
+}
+function lessonStep() {
+  if (!lesson) return;
+  const id = LESSON[lesson.i], last = lesson.i === LESSON.length - 1;
+  $('#lessonStep').textContent = `Step ${lesson.i + 1} of ${LESSON.length}`; $('#lessonName').textContent = R[id].def.name;
+  $('#lessonPrev').disabled = lesson.i === 0; $('#lessonNext').textContent = last ? 'Enter free play' : 'Next';
+  select(id, { fly: true });
+}
+function stopLesson({ play = false } = {}) {
+  if (!lesson) return; lesson = null; $('#lesson').classList.add('hidden'); deselect();
+  if (play) { setCut(0, true); enterWalk(); analytics.event('lesson/play'); }
+}
+$('#lessonNext').addEventListener('click', () => { if (!lesson) return; if (lesson.i >= LESSON.length - 1) stopLesson({ play: true }); else { lesson.i++; lessonStep(); } });
+$('#lessonPrev').addEventListener('click', () => { if (!lesson || lesson.i === 0) return; lesson.i--; lessonStep(); });
+$('#lessonX').addEventListener('click', () => stopLesson());
+addEventListener('keydown', (ev) => { if (!lesson || cine.active) return; const typing = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName); if (typing) return; if (ev.key === 'ArrowRight' || ev.key === 'Enter') { ev.preventDefault(); $('#lessonNext').click(); } else if (ev.key === 'ArrowLeft') { ev.preventDefault(); $('#lessonPrev').click(); } else if (ev.key === 'Escape') stopLesson(); });
 { const b = $('#enterBtn'), alt = $('#enterAlt');
-  // first visit: the primary button starts the tour and the link skips it; later visits: the reverse
-  if (b) b.dataset.tour = AUTO_TOUR ? '1' : '0';
-  if (alt) { alt.textContent = AUTO_TOUR ? 'Skip to the site' : 'Play the 60-second tour'; alt.addEventListener('click', () => { if (!window.__MR_READY) { alt.dataset.wanted = '1'; alt.textContent = 'Loading'; return; } enterSite({ tour: !AUTO_TOUR }); }); }
-  b?.addEventListener('click', () => { if (window.__MR_READY) enterSite({ tour: AUTO_TOUR }); else { $('#enterBtn .enterTxt').textContent = 'Loading'; b.dataset.wanted = '1'; } }); }
+  // two doors: Learn plays the film and then the lesson; Free play enters the world on foot
+  if (alt) alt.addEventListener('click', () => { if (!window.__MR_READY) { alt.dataset.wanted = '1'; $('#enterAlt .altTxt').textContent = 'Loading'; return; } enterSite({ play: true }); });
+  b?.addEventListener('click', () => { if (window.__MR_READY) enterSite({ tour: true }); else { $('#enterBtn .enterTxt').textContent = 'Loading'; b.dataset.wanted = '1'; } }); }
 if (SKIP_INTRO) { const intro = $('#intro'); if (intro) intro.remove(); document.body.classList.remove('intro-open'); if (!TEST) { entered = true; if (!location.hash) setTimeout(() => flyTo(HOME_POS, HOME_TGT, 4200), 400); else setTimeout(applyHash, 300); } }
 addEventListener('hashchange', () => { if ((location.hash === '#intro' || location.hash === '#tour') && window.__MR_READY) { history.replaceState(null, '', location.pathname + location.search); startIntro(); } });
 const clock = new THREE.Clock();
@@ -3818,13 +3842,13 @@ function animate() {
 animate();
 window.__MR_T.firstFrame = performance.now() - __t0;
 
-requestAnimationFrame(() => requestAnimationFrame(() => { ui.loading.classList.add('out'); window.__MR_READY = true; loadText('Ready', 1); $('#introFail')?.classList.add('hidden'); const b = $('#enterBtn'); if (b) { b.style.display = ''; b.disabled = false; b.classList.add('ready'); $('#enterBtn .enterTxt').textContent = AUTO_TOUR ? 'Start the tour' : 'Enter'; }
-  const alt = $('#enterAlt');
+requestAnimationFrame(() => requestAnimationFrame(() => { ui.loading.classList.add('out'); window.__MR_READY = true; loadText('Ready', 1); $('#introFail')?.classList.add('hidden'); const b = $('#enterBtn'); if (b) { b.style.display = ''; b.disabled = false; b.classList.add('ready'); $('#enterBtn .enterTxt').textContent = 'Learn'; }
+  const alt = $('#enterAlt'); if (alt) { alt.disabled = false; alt.classList.add('ready'); $('#enterAlt .altTxt').textContent = 'Free play'; }
   if (!entered && !b?.dataset.wanted && !alt?.dataset.wanted) startAttract();
-  if (b?.dataset.wanted) enterSite({ tour: AUTO_TOUR });
-  else if (alt?.dataset.wanted) enterSite({ tour: !AUTO_TOUR });
-  else if (AUTO_TOUR && !entered) introAutoT = setTimeout(() => { if (!entered && !cine.active) enterSite({ tour: true }); }, 1400); }));
+  if (b?.dataset.wanted) enterSite({ tour: true });
+  else if (alt?.dataset.wanted) enterSite({ play: true });
+  else if (WANT_TOUR && !entered) introAutoT = setTimeout(() => { if (!entered && !cine.active) enterSite({ tour: true }); }, 1400); }));
 let introAutoT = null;
 $('#enterAlt')?.addEventListener('click', () => clearTimeout(introAutoT)); $('#enterBtn')?.addEventListener('click', () => clearTimeout(introAutoT));
 if (texPending.length) setTimeout(() => { try { texPending.forEach(([key, set]) => TXG.writeTextureCache(texCache.db, key, TXG.serializeSet(set))); } catch (e) { /* ignore */ } }, 600);
-window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, quests, THREE };
+window.MR = { sim, renderer, walk, enterWalk, exitWalk, WORLD, terrainY, cine, startIntro, startLesson, stopLesson, lesson: () => lesson, LESSON, dbg: () => ({ introAfter: !!introAfter, entered, cine: cine.active, tour: !!tour, startup: !!startup }), poseFlyover, parkAircraft, setGolden, attract, startAttract, stopAttract, map: siteMap, objectives, travelTo, speak, PLACES, setWeather, weather, audio, haze, npcs, cones: coneUniforms, jump: () => { if (camTween) { camera.position.copy(camTween.p1); controls.target.copy(camTween.t1); camTween = null; } cutVal = cutTarget; explodeVal = explodeTarget; }, frame: () => animate(), select, deselect, resetView, setCut, setExplode, startTour, stopTour, runStartup, stopStartup, goView, parts: PARTS.map((p) => p.id), camera, controls, scene, secrets, quests, THREE };

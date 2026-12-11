@@ -5,7 +5,10 @@ import * as THREE from 'three';
 
 // ------------------------------------------------------------------ collision world
 // box: {x0,x1,y0,y1,z0,z1}   cyl: {x,z,r,y0,y1}   surf: {x0,x1,z0,z1, y:number|fn(x,z)}   door: see makeDoor
-export const WORLD = { boxes: [], cyls: [], rings: [], surfs: [], doors: [], ladders: [], solidMeshes: [] };
+export const WORLD = { boxes: [], cyls: [], rings: [], surfs: [], doors: [], ladders: [], solidMeshes: [], underground: [] };
+/** Inside these rectangles the terrain is a roof, not a floor: tunnels and rooms below ground level. */
+export function addUnderground(x0, x1, z0, z1) { const u = { x0, x1, z0, z1 }; WORLD.underground.push(u); return u; }
+export function isUnderground(x, z) { for (const u of WORLD.underground) if (x > u.x0 && x < u.x1 && z > u.z0 && z < u.z1) return true; return false; }
 export const PLAYER = { r: 0.32, h: 1.72, eye: 1.62, step: 0.46, walk: 2.2, run: 6.4, jump: 3.6, climb: 1.8 };
 
 export function addBox(x0, x1, y0, y1, z0, z1, extra) { const b = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), ...extra }; WORLD.boxes.push(b); return b; }
@@ -92,8 +95,9 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
 
   // ---- floor and collision queries
   function floorAt(x, z, feet) {
-    let y = terrainY(x, z);
     const lim = feet + PLAYER.step;
+    // below ground the terrain is overhead, so it only counts as a floor when nothing built lies underneath
+    const under = isUnderground(x, z); let y = under ? -1e9 : terrainY(x, z);
     for (const s of WORLD.surfs) {
       let inside, yy;
       if (s.disc) { inside = Math.hypot(x - s.x, z - s.z) <= s.r; yy = s.y; } else { inside = x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1; yy = typeof s.y === 'function' ? s.y(x, z) : s.y; }
@@ -101,6 +105,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
     }
     for (const b of WORLD.boxes) { if (b.open || b.noFloor) continue; if (x >= b.x0 - 0.05 && x <= b.x1 + 0.05 && z >= b.z0 - 0.05 && z <= b.z1 + 0.05 && b.y1 <= lim && b.y1 > y && b.y1 - b.y0 > 0.04) y = b.y1; }
     for (const c of WORLD.cyls) { if (Math.hypot(x - c.x, z - c.z) <= c.r && c.y1 <= lim && c.y1 > y) y = c.y1; }
+    if (y === -1e9) y = terrainY(x, z);
     return y;
   }
   function resolve(p, feet) {
@@ -497,7 +502,7 @@ export function createWalk({ scene, camera, dom, terrainY, rig, onEnter, onExit,
         if (S.pos.y <= fl) { S.pos.y = fl; S.vy = 0; S.grounded = true; } else S.grounded = false;
       }
       if (S.grounded && S.pos.y > fl + 0.02) { S.pos.y -= Math.min(S.pos.y - fl, 6 * dt); if (S.pos.y - fl > 0.6) S.grounded = false; }
-      if (S.pos.y < -3) { S.pos.set(1, 0, 11); S.vy = 0; }
+      if (S.pos.y < (isUnderground(S.pos.x, S.pos.z) ? -40 : -3)) { S.pos.set(1, 0, 11); S.vy = 0; } // fell out of the world
       }
       // doors you opened close behind you
       { const now2 = performance.now(); for (const d of WORLD.doors) if (d.target === 1 && !d.auto && d.tOpen && now2 - d.tOpen > 7000 && S.pos.distanceTo(d.center) > 3.0) { d.target = 0; d.tOpen = 0; onDoor?.(d, false); } }

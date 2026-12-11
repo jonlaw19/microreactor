@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 export function createSecrets(ctx) {
-  const { scene, M, G, mat, scenery, addBox, addCyl, addRing, addSurf, makeDoor, doorLeaf, terrainY, halo, litMat, TX, withSet, tiled, texChainlink, occluders, INDOORS, HARD, DETAIL, rig, wetMats, MOD_Y, POND, BGU, movers, dc } = ctx;
+  const { scene, M, G, mat, scenery, addBox, addCyl, addRing, addSurf, addUnderground, makeDoor, doorLeaf, terrainY, halo, litMat, TX, withSet, tiled, texChainlink, occluders, INDOORS, HARD, DETAIL, rig, wetMats, MOD_Y, POND, BGU, movers, dc } = ctx;
   const S = { stock: { ore: 0, cake: 0, haleu: 0, fuel: 0 }, run: null, nodes: [], drums: [], lightSpecs: [], borrow: [], pool: null, canister: null, assembly: null, portLid: null, pick: null, cans: 0, found: new Set() };
   const H = {}; // host hooks, set by bind()
   const SKIP = new Set((new URLSearchParams(location.search).get('skip') || '').split(',')); // ?skip=mine,mill,enr,port,bunker,dc,micro for diagnosis
@@ -196,7 +196,7 @@ export function createSecrets(ctx) {
     solid(G.box(x1 - xf + 0.8, 1.3, w + 5.2), rock, { x: (xf + x1) / 2, y: h + 0.65, z: tz });
     // the ore chamber at the end, with a mouth as wide as the flare
     const CH = { x0: x1, x1: 225.5, z0: 147.5, z1: 156.5, h: 4.1 };
-    room(CH.x0, CH.x1, CH.z0, CH.z1, 0, CH.h, rock, rockDark, rock, [{ wall: 'w', a0: zl - 1.9, a1: zr + 1.9, y1: h }], 0.6);
+    room(CH.x0, CH.x1, CH.z0, CH.z1, 0, CH.h, rock, rockDark, rock, [{ wall: 'w', a0: zl - 1.9, a1: zr + 1.9, y1: h }, { wall: 's', a0: 223.2, a1: 225.8, y1: 3.0 }], 0.6); // the south opening is the top of the decline to level 2
     // timber sets every 3 m, caged lamps on every other cap
     for (let x = x0 + 1.2; x < xf; x += 3) {
       [zl + 0.25, zr - 0.25].forEach((z) => { solid(G.box(0.22, h - 0.1, 0.22), timber, { x, y: (h - 0.1) / 2 + 0.12, z }); addBox(x - 0.11, x + 0.11, 0, h, z - 0.11, z + 0.11); });
@@ -229,6 +229,44 @@ export function createSecrets(ctx) {
     node(199, 1.6, zr - 0.1, Math.PI, true, 4);
     node(206, 1.5, zl + 0.1, 0); node(211.5, 1.9, zr - 0.1, Math.PI);
     node(218, 1.4, CH.z0 + 0.25, 0); node(222.5, 2.2, CH.z0 + 0.25, 0); node(CH.x1 - 0.3, 1.7, 152.4, -Math.PI / 2); node(CH.x1 - 0.3, 2.5, 154.6, -Math.PI / 2); node(221, 1.3, CH.z1 - 0.25, Math.PI); node(217, 2.5, CH.z1 - 0.25, Math.PI);
+    // ---- level 2: a decline leaves the chamber's south wall and drops eight metres to a deep stope under the flat
+    {
+      const DX0 = 223.2, DX1 = 225.8, DZ0 = CH.z1 + 0.6, LEN = 24, DROP = 8, DH = 3.0; // the decline: x range, start z (outer face of the chamber wall), run, drop, headroom
+      const DZ1 = DZ0 + LEN, th = Math.atan2(DROP, LEN), L = Math.hypot(LEN, DROP), fy = (z) => 0.12 - (THREE.MathUtils.clamp(z, DZ0, DZ1) - DZ0) * (DROP / LEN);
+      const ST2 = { x0: 214, x1: 234, z0: DZ1, z1: DZ1 + 13.5, y0: 0.12 - DROP - 0.1, h: 4.6 }; // the stope room
+      addUnderground(ST2.x0 - 1, ST2.x1 + 1, DZ0 - 0.2, ST2.z1 + 1);
+      // the decline: floor, walls and roof are long boxes tilted down the slope; the floor collider is a ramp surface
+      const mid = { x: (DX0 + DX1) / 2, y: (fy(DZ0) + fy(DZ1)) / 2, z: (DZ0 + DZ1) / 2 };
+      solid(G.box(DX1 - DX0 + 1.2, 0.3, L + 0.8), rockDark, { x: mid.x, y: mid.y - 0.15, z: mid.z, rx: -th });
+      [DX0 - 0.3, DX1 + 0.3].forEach((x) => solid(G.box(0.6, DH + 0.5, L + 0.8), rock, { x, y: mid.y + DH / 2 - 0.1, z: mid.z, rx: -th }));
+      solid(G.box(DX1 - DX0 + 1.4, 0.6, L + 1.0), rock, { x: mid.x, y: mid.y + DH + 0.3, z: mid.z, rx: -th });
+      { const sf = addSurf(DX0 - 0.3, DX1 + 0.3, DZ0 - 0.3, DZ1 + 0.3, 0); sf.y = (x, z) => fy(z); }
+      for (let k = 0; k < 8; k++) { const za = DZ0 + k * 3, zb = za + 3, lo = Math.min(fy(za), fy(zb)) - 1, hi = Math.max(fy(za), fy(zb)) + DH + 0.4; addBox(DX0 - 0.7, DX0, lo, hi, za, zb); addBox(DX1, DX1 + 0.7, lo, hi, za, zb); }
+      // timber sets down the slope, a lamp on every other cap, a handrail on the left
+      for (let k = 0; k < 8; k++) { const z = DZ0 + 1.5 + k * 3, y = fy(z); [DX0 + 0.2, DX1 - 0.2].forEach((x) => solid(G.box(0.2, DH - 0.2, 0.2), timber, { x, y: y + DH / 2 - 0.1, z })); solid(G.box(DX1 - DX0, 0.22, 0.24), timber, { x: mid.x, y: y + DH - 0.12, z }); if (k % 2 === 1) lampBox(mid.x, y + DH - 0.32, z, 1.3, 0xffd9a4); }
+      solid(G.cyl(0.03, L, 8), galv, { x: DX0 + 0.12, y: mid.y + 1.0, z: mid.z, rx: Math.PI / 2 - th });
+      light(mid.x, mid.y + 2.4, mid.z, 0xffd9a4, 8, 16);
+      // the deep stope: a wide low room, ore on every wall, timber cribs, a vent fan, an old cart, a puddle
+      room(ST2.x0, ST2.x1, ST2.z0, ST2.z1, ST2.y0, ST2.h, rock, rockDark, rock, [{ wall: 'n', a0: DX0, a1: DX1, y1: DH }], 0.6);
+      const sy = ST2.y0 + 0.1;
+      [[216, 0.3, 0], [219.5, 0.3, 0], [229, 0.3, 0], [232.2, 0.3, 0]].forEach(([x, dz, ry], i) => node(x, sy + 1.4 + (i % 2) * 0.9, ST2.z0 + dz, ry));
+      [[217, 0.3], [222, 0.3], [227, 0.3], [231.5, 0.3]].forEach(([x, dz], i) => node(x, sy + 1.3 + ((i + 1) % 2) * 1.0, ST2.z1 - dz, Math.PI));
+      node(ST2.x1 - 0.3, sy + 1.6, ST2.z0 + 4.5, -Math.PI / 2); node(ST2.x1 - 0.3, sy + 2.4, ST2.z0 + 9.5, -Math.PI / 2);
+      node(ST2.x0 + 0.3, sy + 1.5, ST2.z0 + 5.0, Math.PI / 2); node(ST2.x0 + 0.3, sy + 2.3, ST2.z0 + 10.0, Math.PI / 2);
+      [[219, ST2.z0 + 4], [229, ST2.z0 + 4], [219, ST2.z0 + 10], [229, ST2.z0 + 10]].forEach(([x, z]) => lampBox(x, ST2.y0 + ST2.h - 0.22, z, 1.5, 0xcfff6a));
+      light(224, ST2.y0 + 3.4, ST2.z0 + 7, 0xcfff6a, 14, 22);
+      // two timber cribs hold the back up
+      [[220.5, ST2.z0 + 7], [227.5, ST2.z0 + 7]].forEach(([x, z]) => { for (let j = 0; j < 9; j++) { const odd = j % 2; solid(G.box(odd ? 0.3 : 1.6, 0.5, odd ? 1.6 : 0.3), timber, { x: x + (odd ? -0.65 : 0), y: sy + 0.25 + j * 0.5, z: z + (odd ? 0 : -0.65) }); solid(G.box(odd ? 0.3 : 1.6, 0.5, odd ? 1.6 : 0.3), timber, { x: x + (odd ? 0.65 : 0), y: sy + 0.25 + j * 0.5, z: z + (odd ? 0 : 0.65) }); } addBox(x - 0.8, x + 0.8, sy, sy + 4.5, z - 0.8, z + 0.8); });
+      // ventilation: a duct along the roof from the decline, a fan box at the end
+      solid(G.cyl(0.28, ST2.z1 - ST2.z0 - 1, 10), galv, { x: ST2.x1 - 1.2, y: ST2.y0 + ST2.h - 0.5, z: (ST2.z0 + ST2.z1) / 2, rx: Math.PI / 2 });
+      solid(G.box(1.0, 1.0, 0.6), dark, { x: ST2.x1 - 1.2, y: ST2.y0 + ST2.h - 0.9, z: ST2.z1 - 0.8 }); solid(G.cyl(0.36, 0.05, 16), steelGrey, { x: ST2.x1 - 1.2, y: ST2.y0 + ST2.h - 0.9, z: ST2.z1 - 1.12, rx: Math.PI / 2 });
+      cart(224.5, ST2.z0 + 2.2, 0, true, sy);
+      solid(G.box(4.5, 0.02, 3.0), new THREE.MeshPhysicalMaterial({ color: 0x0c1014, metalness: 0.6, roughness: 0.05 }), { x: 228.5, y: sy + 0.02, z: ST2.z1 - 3.2 });
+      // the sign at the top of the decline
+      plaque(DX1 + 1.4, 1.75, CH.z1 - 0.32, Math.PI, 'Decline · Level 2', ['Eight metres down. Grade one in three.', 'The deep stope holds the rich faces.', 'Hard hats. Mind the handrail.', 'Ventilation runs when the lamps are lit.'], 1.1);
+      HARD.push([ST2.x0, ST2.x1, DZ0, ST2.z1]);
+      S.deep = { x0: ST2.x0, x1: ST2.x1, z0: ST2.z0, z1: ST2.z1, y: ST2.y0 };
+    }
     // portal frame, claim sign, tool shed with the pickaxe, spoil heap, barrel, ore bin
     [zl - 0.55, zr + 0.55].forEach((z) => solid(G.box(0.45, h + 0.5, 0.45), timber, { x: x0 - 0.2, y: (h + 0.5) / 2, z }));
     solid(G.box(0.5, 0.5, w + 2.2), timber, { x: x0 - 0.2, y: h + 0.45, z: tz });
@@ -510,6 +548,7 @@ export function createSecrets(ctx) {
     { id: 'fuelchain', name: 'Load fresh fuel through the silo port', secret: true },
     { id: 'bunker', name: 'Find the old pool reactor in the bunker', secret: true, test: (p) => p.x > BK.hall.x0 && p.x < BK.hall.x1 && p.z > BK.hall.z0 && p.z < BK.hall.z1 },
     { id: 'vault', name: 'Open the vault and take the sample', secret: true },
+    { id: 'deep', name: 'Reach the deep stope below the mine', secret: true, test: (p) => !!S.deep && p.y < S.deep.y + 3 && p.x > S.deep.x0 && p.x < S.deep.x1 && p.z > S.deep.z0 && p.z < S.deep.z1 },
   ];
   const VAULT_KEYPAD = { code: '92', title: 'Vault · keypad', hint: 'Two digits. Count the protons in the element the vault holds.', wrong: 'Not that one. The claim sign and the vault log both say it.', key: 'vault', objective: null, ok: 'the vault is open' };
 

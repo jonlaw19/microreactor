@@ -45,6 +45,7 @@ const SPOTS = [
   { id: 'desk', name: 'The fuel desk', at: [246.5, 1.4, 31], r: 7, likes: 2400, cap: 'Sold a fuel assembly before lunch.' },
   { id: 'store', name: 'The store', at: [170.5, 1.4, -116], r: 12, likes: 2800, cap: 'Energy drink license acquired.' },
   { id: 'plant', name: 'The plant', at: [30, 4, -20], r: 140, minY: 25, likes: 9000, cap: 'The whole plant from the air. Hard to believe it is one truckload.' },
+  { id: 'deep', name: 'The deep stope', at: [224, -6.5, 188], r: 11, maxY: -5, any: true, likes: 18000, cap: 'Eight metres down. The faces glow brighter here.' },
 ];
 // one post cannot go viral on its own; the total needs most of the spots, well framed
 const VIRAL_POST = 60000, VIRAL_TOTAL = 140000;
@@ -181,6 +182,7 @@ export function createQuests(ctx) {
     { id: 'mine', name: 'Claim No. 92', hidden: true, test: (p) => p.x > 193 && p.x < 237 && Math.abs(p.z - 152) < 14 },
     { id: 'cascade', name: 'Enrichment hall', hidden: true, test: (p) => inRect(p, -32, 8, -223, -207) },
     { id: 'bunker', name: 'ATX-1 bunker', hidden: true, test: (p) => inRect(p, -228, -205, 18.5, 34.5) },
+    { id: 'deep', name: 'The deep stope', hidden: true, test: (p) => p.y < -5 && inRect(p, 214, 234, 181, 195) },
   ];
   function renderPlaces(popId) {
     const el = $('#wPlaces'); if (!el) return;
@@ -297,12 +299,14 @@ export function createQuests(ctx) {
       else if (s.self === 'chute') ok = !!W.state.chute;
       else {
         if (s.minY !== undefined && p.y < s.minY) continue;
+        if (s.maxY !== undefined && p.y > s.maxY) continue;
         if (s.inside && !(p.x > s.inside[0] && p.x < s.inside[1] && p.z > s.inside[2] && p.z < s.inside[3])) continue;
         const ats = Array.isArray(s.at[0]) ? s.at : [s.at];
         for (const a of ats) {
           const ax = a[0], ay = a.length > 2 ? a[1] : p.y + 1, az = a.length > 2 ? a[2] : a[1];
           const d = Math.hypot(ax - p.x, az - p.z); if (d > s.r) continue;
           _d.set(ax - cam.position.x, ay - cam.position.y, az - cam.position.z).normalize();
+          if (s.any) { ok = true; quality = 1 - 0.3 * Math.min(1, d / s.r); break; } // an enclosed place: any direction shows it
           const lim = Math.cos(rad(d < 3 ? 70 : 38)), dot = _d.dot(_f);
           if (dot > lim) { ok = true; quality = (0.55 + 0.45 * Math.min(1, (dot - lim) / (1 - lim))) * (1 - 0.4 * Math.min(1, Math.max(0, (d - s.r * 0.35) / (s.r * 0.65)))); break; } // centred and close scores best
         }

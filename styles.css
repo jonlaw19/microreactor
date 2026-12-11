@@ -443,6 +443,22 @@ body.walking #stamp, body.walking .ruler-v { display: none; }
 .introBar { width: 200px; height: 1px; background: rgba(255,252,244,.18); position: relative; overflow: hidden; }
 .introBar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--fg); transition: width .4s var(--ease); }
 #introStep { font-size: var(--fs-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--fg-2); }
+.introChoice { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 22px; }
+.choice { flex: 1 1 230px; display: flex; flex-direction: column; gap: 9px; text-align: left; padding: 18px 20px 17px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: rgba(13,10,5,.42); color: var(--fg); font: inherit; cursor: pointer; transition: background .25s, border-color .25s, transform .25s; }
+.choice:hover:not(:disabled) { background: rgba(255,252,244,.09); border-color: var(--fg); transform: translateY(-1px); }
+.choice:disabled { opacity: .6; cursor: default; }
+.choiceTitle { display: flex; align-items: center; gap: 10px; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; }
+.choiceSub { font-size: var(--fs-small); line-height: 1.45; color: var(--fg-2); }
+.choice.ready .dot { border: 0; background: currentColor; animation: none; }
+.choice--play .dot { border: 0; background: currentColor; }
+#lesson { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); z-index: 18; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 7px 8px 7px 16px; background: var(--glass-2); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); color: var(--fg); white-space: nowrap; }
+#lesson.hidden { display: none; }
+#lesson .dot { color: #4fe0a8; }
+.lsStep { font-size: var(--fs-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--fg-2); }
+.lsName { font-size: var(--fs-small); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+#lesson .tbtn { background: var(--surface); }
+#lesson .lsNext { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+@media (max-width: 720px) { #lesson { top: 12px; bottom: auto; gap: 6px; padding: 6px 6px 6px 12px; } .lsName { max-width: 110px; } }
 .introNote { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin: 34px 0 0; font-size: var(--fs-label); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--fg-2); }
 .introNote b { color: var(--fg); font-weight: 500; }
 #introFail { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--hair); }
