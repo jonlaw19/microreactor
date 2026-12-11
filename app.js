@@ -3133,7 +3133,7 @@ const HARD = [[-8, 14, -8, 8], [-5, 67, 13, 19], [-12, 54, -69, -33], [33, 47, 6
 const INDOORS = [[-6.5, 12.5, -6, 6], [33, 47, 6.9, 12.3], [-4, 44, -66, -44], [18, 30, 5.1, 11.3], [62.9, 66.1, 9.9, 12.9], [111, 125, -30, -14], [82, 94, -55, -45], [44, 52, -58, -46]];
 const inRect = (list, x, z) => list.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
 // hidden places: the fuel chain, the bunker reactor, the server halls. Built here so their materials get shadows and their lamps get halos.
-const secrets = createSecrets({ scene, M, G, mat, scenery, addBox, addCyl, addRing, addSurf, makeDoor, doorLeaf, terrainY, halo, litMat, TX, withSet, tiled, texChainlink, occluders, INDOORS, HARD, DETAIL, rig, wetMats, MOD_Y,
+const secrets = createSecrets({ scene, M, G, mat, scenery, addBox, addCyl, addRing, addSurf, makeDoor, doorLeaf, terrainY, halo, litMat, TX, withSet, tiled, texChainlink, occluders, INDOORS, HARD, DETAIL, rig, wetMats, MOD_Y, POND, BGU, movers,
   dc: { HX0: -4, HX1: 44, HZ0: -66, HZ1: -44, HH: HH_W, walls: [10.75, 20.55], aisles: [[-46.6, -44.3], [-51.6, -50.4], [-56.6, -55.4], [-61.6, -60.4]] } });
 let indoorsF = 0, prevScram = false;
 
@@ -3276,7 +3276,7 @@ const hudEl = { root: $('#walkHud'), prompt: $('#wPrompt'), target: $('#wTarget'
 // the key legend follows what you are doing: on foot, at the wheel, or at the stick
 const KEY_LEGEND = {
   foot: [['W S', 'walk'], ['A D', 'turn'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'use'], ['V', 'view'], ['M', 'map'], ['L', 'lamp'], ['Esc', 'exit']],
-  pickup: [['W S', 'drive'], ['A D', 'steer'], ['V', 'cab'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
+  pickup: [['W S', 'drive'], ['A D', 'steer'], ['V', 'cab'], ['H', 'horn'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
   plane: [['W S', 'throttle'], ['A D', 'bank'], ['Space ↑', 'climb'], ['↓', 'dive'], ['V', 'cockpit'], ['P', 'bail out'], ['E', 'get out'], ['M', 'map'], ['Esc', 'exit']],
   chute: [['A D', 'steer'], ['W', 'speed'], ['S', 'flare'], ['M', 'map'], ['Esc', 'exit']],
 };
@@ -3361,6 +3361,7 @@ const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, 
     if (k === 'm') toggleMap();
     else if (k === 'l') { lampOn = !lampOn; toast(lampOn ? 'Headlamp on' : 'Headlamp off'); }
     else if (k === 'p') walk.bailOut?.();
+    else if (k === 'h' && walk.state.vehicle && walk.state.vehicle.type !== 'plane') { if (audio.enabled) audio.horn(); else toast('Beep. Turn Sound on to hear the horn.'); }
     else if (k === '?') ui.help.classList.toggle('hidden');
     else if (k === 'escape' && siteMap.open) siteMap.show(false);
   },
@@ -3373,7 +3374,7 @@ const WALK_SPAWN = { x: 3.0, z: 12.5, yaw: 0, pitch: -0.05 };
 
 // ------------------------------------------------------------------ game layer: toast, site map, fast travel, checklist, talking, lamp
 let toastT = null;
-function toast(msg, ok = false) { const el = $('#toast'); el.innerHTML = (ok ? '<span class="tick"></span>' : '') + msg; el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('show')); clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.classList.add('hidden'), 350); }, 3200); }
+function toast(msg, ok = false) { const el = $('#toast'); el.innerHTML = (ok ? '<span class="tick"></span>' : '') + msg; el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('show')); clearTimeout(toastT); const len = String(msg).replace(/<[^>]+>/g, '').length; toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.classList.add('hidden'), 350); }, Math.min(9000, 3200 + Math.max(0, len - 60) * 40)); } // a plaque stays up long enough to read
 const PLACES = [
   { id: 'spawn', name: 'Reactor building door', hint: 'Where you start', x: 3.0, z: 12.5, yaw: 0 },
   { id: 'silotop', name: 'Silo top deck', hint: 'Up the stair tower', x: -1.0, z: -1.8, y: 6.55, yaw: -2.63, pitch: -0.35 },
@@ -3464,6 +3465,8 @@ gauge({ x: 16.5, y: 1.2, z: 2.62, ry: 0, w: 0.8, h: 0.45, title: 'Dry cooler', r
 gauge({ x: -6.56, y: 1.7, z: 3.0, ry: -Math.PI / 2, title: 'Sodium loop', read: () => ({ value: String(Math.round(sim.T)), unit: '°C outlet', sub: `Flow ${Math.round(sim.flow * 100)} % · drums ${Math.round(sim.drum * 100)} %`, frac: sim.flow, alert: sim.T > 600 }) });
 gauge({ x: 46.5, y: 1.5, z: -47, ry: Math.PI / 2, post: true, title: 'Hall load', read: () => ({ value: '8.0', unit: 'MW IT', sub: 'Supply: ' + sim.hallSupply(), frac: Math.min(1, sim.elec), alert: !(sim.gen && sim.elec > 0.3) }) });
 gauge({ x: 11.3, y: 1.5, z: -36.2, ry: 0, w: 0.8, h: 0.45, post: true, title: 'Battery', read: () => ({ value: String(Math.round(sim.soc * 100)), unit: '% SOC', sub: sim.gen && sim.elec > 0.3 ? 'Floating on reactor power' : 'Discharging', frac: sim.soc, alert: sim.soc < 0.3 }) });
+if (!SETTINGS.since) saveSetting('since', Date.now());
+gauge({ x: 44.5, y: 2.2, z: 12.46, ry: 0, w: 1.1, h: 0.6, title: 'Days since last SCRAM', read: () => { const t0 = SETTINGS.lastScram || SETTINGS.since || Date.now(); const d = Math.floor((Date.now() - t0) / 86400000); return { value: sim.scram ? '0' : String(d), unit: d === 1 ? 'day' : 'days', sub: SETTINGS.lastScram ? 'Record: ' + Math.max(d, SETTINGS.scramRecord || 0) + ' days' : 'No SCRAM yet. Keep it that way.', alert: sim.scram }; } });
 gauge({ x: 57.5, y: 1.6, z: 12.6, ry: 0, post: true, title: 'Plant status', read: () => ({ value: sim.scram ? 'TRIP' : sim.elec > 0.9 ? 'ONLINE' : 'RAMP', unit: '', sub: `${(sim.elec * P_ELECTRIC_MW).toFixed(1)} MWe to the campus`, frac: sim.elec, alert: sim.scram }) });
 let gaugeT = 0;
 function updateGauges(now) { if (now - gaugeT < 500) return; gaugeT = now; for (const G2 of GAUGES) { if (camera.position.distanceTo(G2.pos) < 60) drawGauge(G2); } }
@@ -3483,7 +3486,7 @@ function toggleMap() {
   else siteMap.show(false);
 }
 $('#wMapBtn').addEventListener('click', () => toggleMap());
-secrets.bind({ walk, toast, audio, objectives, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), stockEl: $('#wStock'), stock: SETTINGS.stock });
+secrets.bind({ walk, walkLights, toast, audio, objectives, save: saveSetting, saveInv: () => saveSetting('inventory', [...walk.state.inventory]), stockEl: $('#wStock'), stock: SETTINGS.stock });
 function travelTo(place) {
   if (!walk.active) return;
   if (walk.state.vehicle) walk.exitVehicle();
@@ -3580,6 +3583,16 @@ let hintHidden = false;
 function hideHint() { if (hintHidden) return; hintHidden = true; ui.hint.classList.add('out'); }
 setTimeout(hideHint, 9000);
 
+// ------------------------------------------------------------------ small things cast no shadow and skip the AO pass
+// A bolt's shadow is invisible at any distance; its three shadow-map draws and its AO draw are not free. Figures and vehicles keep theirs.
+{ scene.updateMatrixWorld(true); const sc = new THREE.Vector3(); let n = 0;
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.castShadow || o.userData.npc !== undefined || o.userData.vehicle) return;
+    let keep = false; o.traverseAncestors((a) => { if (a === rig.root || a.userData.keepShadow) keep = true; }); if (keep) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); sc.setFromMatrixScale(o.matrixWorld);
+    if (o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < 0.3) { o.castShadow = false; o.layers.disable(1); n++; }
+  });
+  window.__MR_T.tinyNoShadow = n; }
 // ------------------------------------------------------------------ cascaded shadows: patch every lit material once the scene exists
 if (csm) {
   const seen = new Set();
@@ -3777,7 +3790,7 @@ function animate() {
     if (walk.active) { walk.setInside(inside && !walk.state.ladder && !walk.state.vehicle); if (now - objT > 500 && !walk.state.vehicle) { objT = now; objectives.check(walk.state.pos); } } } // on foot only: a fly-over is not a roof climb
   siteMap.tick(now); updateSpeech(now); updateGauges(now); secrets.update(dt, t, walk.active ? walk.state.pos : null);
   if (mapFroze && !siteMap.open) { mapFroze = false; walk.state.frozen = false; }
-  if (sim.scram && !prevScram) audio.scramAlarm(); prevScram = sim.scram;
+  if (sim.scram && !prevScram) { audio.scramAlarm(); const t0 = SETTINGS.lastScram || SETTINGS.since || Date.now(); saveSetting('scramRecord', Math.max(SETTINGS.scramRecord || 0, Math.floor((Date.now() - t0) / 86400000))); saveSetting('lastScram', Date.now()); } prevScram = sim.scram;
   audio.update(dt, { elec: sim.elec, spin, gens: sim.gens });
   if (composer && haze) haze.render(t);
   if (grade) grade.uniforms.uTime.value = t;

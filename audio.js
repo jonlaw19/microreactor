@@ -92,6 +92,7 @@ export function createAudio({ camera, scene }) {
     thunder(delay = 0) { setTimeout(() => { burst({ dur: 2.8, f: 180, Q: 0.7, type: 'lowpass', level: 0.9, color: 'brown', sweep: 0.35, decay: 1 }); setTimeout(() => burst({ dur: 3.5, f: 90, Q: 0.5, type: 'lowpass', level: 0.6, color: 'brown', decay: 1 }), 400); }, delay); },
     scramAlarm() { if (!started || !enabled) return; const t0 = ctx.currentTime; for (let i = 0; i < 4; i++) { const o = osc('square', 880), g = gain(0.0001); chain(o, filt('lowpass', 2400), g, master); g.gain.setValueAtTime(0.0001, t0 + i * 0.5); g.gain.exponentialRampToValueAtTime(0.08, t0 + i * 0.5 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.5 + 0.3); o.stop(t0 + i * 0.5 + 0.35); } },
     click() { burst({ dur: 0.03, f: 1800, Q: 2, level: 0.08 }); },
+    horn() { if (!started || !enabled) return; const t0 = ctx.currentTime; [392, 494].forEach((f) => { const o = osc('square', f), g = gain(0.0001); chain(o, filt('lowpass', 1800), g, master); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.02); g.gain.setValueAtTime(0.07, t0 + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42); o.stop(t0 + 0.45); }); },
     engine(on, k) { S.engine = on ? Math.max(0.001, k) : 0; },
   };
   return api;
