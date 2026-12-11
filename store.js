@@ -10,7 +10,7 @@ const $ = (s) => document.querySelector(s);
 // ---------------------------------------------------------------- the catalogue
 // outfit specs recolour the rig's own materials: jacket is the vest and the upper arms, pants the legs and the pelvis
 export const OUTFITS = {
-  hivis: { name: 'Site kit', price: 0, blurb: 'Hi-vis, hard hat, headlamp. Issued.', jacket: { c: 0xff7a1a, m: 0, r: 0.9 }, shirt: { c: 0x4a5560 }, pants: { c: 0x2d3e5c }, boots: { c: 0x1e1a16 }, hat: { c: 0xf2e9c8 }, stripes: true, swatch: '#ff7a1a' },
+  hivis: { name: 'Site kit', price: 0, blurb: 'Hi-vis, hard hat, headlamp. Issued.', jacket: { c: 0xff7a1a, m: 0, r: 0.9 }, shirt: { c: 0x4a5560, m: 0, r: 0.9 }, pants: { c: 0x2d3e5c, m: 0, r: 0.95 }, boots: { c: 0x1e1a16, m: 0.05, r: 0.85 }, hat: { c: 0xf2e9c8, m: 0.05, r: 1 }, stripes: true, swatch: '#ff7a1a' },
   keynote: { name: 'Keynote jacket kit', price: 250000, blurb: 'Black leather jacket, black on black. For launching things on stage.', jacket: { c: 0x15151a, m: 0.15, r: 0.32 }, shirt: { c: 0x202226 }, pants: { c: 0x101013 }, boots: { c: 0x0c0c0e, r: 0.4 }, nohat: true, hair: { c: 0x2a2622 }, swatch: '#1a1a20' },
   lab: { name: 'Lab coat', price: 120000, blurb: 'White coat, blue shirt. Clipboard not included.', jacket: { c: 0xf4f4f0, m: 0, r: 0.85 }, shirt: { c: 0x3b6ea8 }, pants: { c: 0x4a4f58 }, boots: { c: 0x2a2a2a }, nohat: true, hair: { c: 0x4a3a2a }, swatch: '#f4f4f0' },
   suit: { name: 'Boardroom suit', price: 600000, blurb: 'Navy, slim, quiet. For the fuel desk and the bank.', jacket: { c: 0x1a2238, m: 0.05, r: 0.7 }, shirt: { c: 0xf2f2ee }, pants: { c: 0x1a2238 }, boots: { c: 0x0e0e10, r: 0.3 }, nohat: true, hair: { c: 0x1e1a18 }, swatch: '#1a2238' },
@@ -194,14 +194,14 @@ export function createStore(ctx) {
     solid(G.box(W2.x1 - W2.x0 + 3.0, 0.5, W2.z1 - W2.z0 + 3.0), white, { x: (W2.x0 + W2.x1) / 2, y: Y + W2.h + 0.25, z: (W2.z0 + W2.z1) / 2 });
     solid(G.box(W2.x1 - W2.x0 + 2.6, 0.06, W2.z1 - W2.z0 + 2.6), concreteDark, { x: (W2.x0 + W2.x1) / 2, y: Y + W2.h + 0.53, z: (W2.z0 + W2.z1) / 2 });
     // the pool court west of the gallery: an infinity pool with a glass edge, a deck, two palms in pots
-    { const px0 = 237, px1 = 245, pz0 = -61, pz1 = -55; solid(G.box(px1 - px0 + 0.6, 0.5, pz1 - pz0 + 0.6), charcoal, { x: (px0 + px1) / 2, y: Y + 0.25, z: (pz0 + pz1) / 2 }); solid(G.box(px1 - px0, 0.04, pz1 - pz0), poolTile, { x: (px0 + px1) / 2, y: Y + 0.5, z: (pz0 + pz1) / 2 }); [[px0 + 0.1, 0.1, pz1 - pz0], [px1 - 0.1, 0.1, pz1 - pz0]].forEach(([x, w, d]) => solid(G.box(w, 0.9, d), charcoal, { x, y: Y + 0.95, z: (pz0 + pz1) / 2 })); solid(G.box(px1 - px0, 0.1, 0.1), charcoal, { x: (px0 + px1) / 2, y: Y + 0.95, z: pz1 - 0.05 }); solid(G.box(px1 - px0, 0.02, pz1 - pz0), water, { x: (px0 + px1) / 2, y: Y + 1.3, z: (pz0 + pz1) / 2 }); solid(G.box(px1 - px0 + 0.6, 0.9, 0.05), glass, { x: (px0 + px1) / 2, y: Y + 0.95, z: pz0 - 0.3 }); addBox(px0 - 0.3, px1 + 0.3, Y, Y + 1.4, pz0 - 0.35, pz1 + 0.3); }
+    { const px0 = 237, px1 = 245, pz0 = -61, pz1 = -55; solid(G.box(px1 - px0 + 0.6, 0.5, pz1 - pz0 + 0.6), charcoal, { x: (px0 + px1) / 2, y: Y + 0.25, z: (pz0 + pz1) / 2 }); solid(G.box(px1 - px0, 0.04, pz1 - pz0), poolTile, { x: (px0 + px1) / 2, y: Y + 0.5, z: (pz0 + pz1) / 2 }); [[px0 + 0.1, 0.1, pz1 - pz0], [px1 - 0.1, 0.1, pz1 - pz0]].forEach(([x, w, d]) => solid(G.box(w, 0.9, d), poolTile, { x, y: Y + 0.95, z: (pz0 + pz1) / 2 })); solid(G.box(px1 - px0, 0.9, 0.1), poolTile, { x: (px0 + px1) / 2, y: Y + 0.95, z: pz1 - 0.05 }); solid(G.box(px1 - px0, 0.02, pz1 - pz0), water, { x: (px0 + px1) / 2, y: Y + 1.3, z: (pz0 + pz1) / 2 }); solid(G.box(px1 - px0 + 0.6, 0.9, 0.05), glass, { x: (px0 + px1) / 2, y: Y + 0.95, z: pz0 - 0.3 }); addBox(px0 - 0.3, px1 + 0.3, Y, Y + 1.4, pz0 - 0.35, pz1 + 0.3); }
     [[252, -56], [256, -56]].forEach(([x, z]) => { solid(G.cyl(0.5, 0.8, 12), pot, { x, y: Y + 0.4, z }); solid(G.cyl(0.08, 3.2, 8), wood, { x, y: Y + 2.3, z }); solid(G.sphere(1.1, 10), plantMat, { x, y: Y + 4.0, z }); addBox(x - 0.5, x + 0.5, Y, Y + 1.0, z - 0.5, z + 0.5); });
     // inside the pavilion: a kitchen island, a long sofa, a dining table, a fireplace wall with a lit slot, art, a lamp
     const F = Y + 0.1;
     solid(G.box(4.0, 0.95, 1.2), charcoal, { x: 252, y: F + 0.475, z: -75 }); solid(G.box(4.2, 0.06, 1.4), white, { x: 252, y: F + 0.98, z: -75 }); addBox(249.9, 254.1, F, F + 1.0, -75.7, -74.3);
     solid(G.box(5.6, 2.3, 0.65), walnut, { x: 254.5, y: F + 1.15, z: W1.z0 + 0.65 }); addBox(251.7, 257.3, F, F + 2.3, W1.z0, W1.z0 + 1.0); // tall cabinets
     solid(G.box(0.6, 0.45, 5.0), linen, { x: 239.5, y: F + 0.225, z: -67.5 }); solid(G.box(0.3, 0.5, 5.0), linen, { x: 239.2, y: F + 0.65, z: -67.5 }); addBox(239.1, 239.9, F, F + 0.9, -70, -65); // sofa facing the fireplace
-    solid(G.box(2.6, 0.45, 5.0), M.ceramic(0xb9a88c), { x: 241.5, y: F + 0.02, z: -67.5 }); // rug
+    solid(G.box(2.6, 0.02, 5.0), M.ceramic(0xb9a88c), { x: 241.5, y: F + 0.02, z: -67.5 }); // rug
     solid(G.box(0.9, 0.35, 0.9), walnut, { x: 241.6, y: F + 0.175, z: -67.5 }); addBox(241.15, 242.05, F, F + 0.4, -67.95, -67.05);
     solid(G.box(0.5, 3.6, 6.0), concreteDark, { x: W1.x1 - 0.6, y: F + 1.8, z: -67.5 }); solid(G.box(0.1, 0.5, 2.2), litMat(0xff8a2a, 1.5), { x: W1.x1 - 0.86, y: F + 0.6, z: -67.5 }); addBox(W1.x1 - 0.9, W1.x1, F, F + 3.6, -70.5, -64.5); // fireplace wall
     solid(G.box(3.2, 0.08, 1.2), walnut, { x: 247, y: F + 0.76, z: -74.5 }); [[-1.2, 0], [0, 0], [1.2, 0]].forEach(([dx]) => { solid(G.box(0.12, 0.76, 0.12), dark, { x: 247 + dx, y: F + 0.38, z: -74.5 }); }); addBox(245.3, 248.7, F, F + 0.8, -75.1, -73.9);
@@ -231,7 +231,7 @@ export function createStore(ctx) {
   function setMat(m, spec) { if (!m || !spec) return; if (spec.c !== undefined) m.color.setHex(spec.c); if (spec.m !== undefined && 'metalness' in m) m.metalness = spec.m; if (spec.r !== undefined && 'roughness' in m) m.roughness = spec.r; }
   function applyOutfitTo(r, o) {
     const m = r.mats; if (!m) return;
-    setMat(m.hivis, o.jacket); setMat(m.shirt, o.shirt); setMat(m.denim, o.pants); setMat(m.boot, o.boots); if (o.hat) setMat(m.hat, o.hat);
+    setMat(m.hivis, o.jacket); setMat(m.shirt, o.shirt); setMat(m.denim, o.pants); setMat(m.boot, o.boots); setMat(m.hat, o.hat || OUTFITS.hivis.hat);
     if (m.reflect) { m.reflect.color.setHex(o.stripeColor || 0xd9d9d9); m.reflect.emissive?.setHex(o.stripeColor ? 0x6a6040 : 0x9a9a9a); }
     r.stripes?.forEach((s) => { s.visible = !!o.stripes; }); r.hats?.forEach((h) => { h.visible = !o.nohat; });
     if (r.hair) { r.hair.visible = !!o.nohat; if (o.hair) { if (r.hair.material === m.boot) r.hair.material = r.hair.material.clone(); setMat(r.hair.material, o.hair); } }
@@ -258,7 +258,7 @@ export function createStore(ctx) {
     const o = OUTFITS[id], c = CARS[id], isHouse = id === 'house', isRights = id === 'rights';
     const price = o ? o.price : c ? c.price : isHouse ? ESTATE.price : isRights ? RIGHTS_PRICE : 0;
     const name = o ? o.name : c ? c.name : isHouse ? ESTATE.name : 'Reactor rights';
-    if (S.owned.has(id) || (o && !o.price)) { if (o) { wear(id); toast(`<b>${o.name}</b> · wearing it.`, true); audio.click(); renderShop(); } else if (c) { callCars(); toast(`<b>${c.name}</b> · parked ${S.owned.has('house') ? 'under the carport at The Ridge' : 'outside the store'}.`, true); audio.click(); } return true; }
+    if (S.owned.has(id) || (o && !o.price && !o.hidden)) { if (o) { wear(id); toast(`<b>${o.name}</b> · wearing it.`, true); audio.click(); renderShop(); } else if (c) { callCars(); toast(`<b>${c.name}</b> · parked ${S.owned.has('house') ? 'under the carport at The Ridge' : 'outside the store'}.`, true); audio.click(); } return true; }
     if (quests.cash < price) { toast(`<b>${name}</b> is ${money(price)}. You have ${money(quests.cash)}. ${money(price - quests.cash)} to go.`); shake(); audio.click(); return true; }
     quests.addCash(-price, name); S.owned.add(id); H.save?.('owned', [...S.owned]); audio.chime?.();
     if (o) { wear(id); toast(`<b>${o.name}</b> · ${money(price)}. Wearing it. Press V to see yourself.`, true); objectives.complete('outfit'); }
@@ -311,6 +311,8 @@ export function createStore(ctx) {
     return false;
   }
   function update(dt) { S.tick += dt; for (const { v } of S.showroom) v.group.rotation.y = S.tick * 0.25 + Math.PI; }
+  /** The two gate leaves move together: open one and the other follows. */
+  function onDoor(d, opening) { if (!S.gates || !S.gates.includes(d)) return; for (const g of S.gates) if (g !== d) { g.target = opening ? 1 : 0; g.tOpen = d.tOpen; } }
   function lockedToast(door) { if (door?.lock !== 'deed') return false; H.toast?.(`Locked. <b>${ESTATE.name}</b> is for sale at the Critical Mass store, next to the Half-Life Mart. ${money(ESTATE.price)}.`); return true; }
   /** Host hooks: walk, toast, audio, objectives, gain, save(k, v), saveInv, analytics, onOwner, saved { owned, outfit, owner, cars }. */
   function bind(h) {
@@ -324,5 +326,5 @@ export function createStore(ctx) {
     $('#shopClose')?.addEventListener('click', closeShop);
   }
   buildStore(); buildEstate(); flush();
-  return { objectives: OBJ, places, label, interact, update, bind, openShop, closeShop, buy, wear, lockedToast, onVehicleExit, callCars, state: S, OUTFITS, CARS, ESTATE, RIGHTS_PRICE, BS, PD, W1 };
+  return { objectives: OBJ, places, label, interact, update, bind, openShop, closeShop, buy, wear, lockedToast, onDoor, onVehicleExit, callCars, state: S, OUTFITS, CARS, ESTATE, RIGHTS_PRICE, BS, PD, W1 };
 }

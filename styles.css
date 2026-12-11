@@ -589,7 +589,7 @@ body.cine #tools, body.cine #stamp, body.cine #hint, body.cine .ruler-v, body.ci
 .steps li .dist { flex: 0 0 auto; font-size: 10px; letter-spacing: .04em; color: #ffd040; font-variant-numeric: tabular-nums; margin-top: 1px; }
 .steps li.hint { display: block; padding: 0 0 4px 17px; font-size: 11px; color: var(--fg-3, #8a8d93); line-height: 1.35; }
 @keyframes wpPulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(255,208,64,.2); } 50% { box-shadow: 0 0 0 4px rgba(255,208,64,.45); } }
-@media (max-width: 720px) { #wMissions { left: 10px; top: 206px; width: 164px; } .steps li { font-size: 11px; } .msRow { padding: 4px 2px; } #wPay { display: none; } }
+@media (max-width: 720px) { #wMissions { left: 10px; top: 206px; width: 200px; } .msList { max-height: calc(100vh - 560px); min-height: 120px; padding: 2px 4px; } .steps li { font-size: 11px; } .msRow { padding: 4px 2px; font-size: 12px; gap: 5px; } .msRow .k { display: none; } .steps li.hint { display: none; } #wPay { display: none; } }
 /* payroll chip next to the cash */
 #wPay { font-size: var(--fs-label); letter-spacing: var(--track-label); text-transform: uppercase; color: #4fe0a8; margin-right: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #wPay.off { color: #ff8a7a; } #wPay.salary { color: var(--fg-2); } #wPay.hidden { display: none; }
@@ -640,4 +640,4 @@ body.cine #tools, body.cine #stamp, body.cine #hint, body.cine .ruler-v, body.ci
 .invCard .delta { position: absolute; left: 50%; top: -6px; transform: translate(-50%, 0); font-size: 18px; font-weight: 800; color: var(--c); text-shadow: 0 0 10px var(--c); animation: invDelta 1.4s ease-out forwards; }
 .invCard .delta.down { color: #ff8a7a; text-shadow: 0 0 10px #ff8a7a; }
 @keyframes invDelta { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.8); } 15% { opacity: 1; transform: translate(-50%, -8px) scale(1.2); } 100% { opacity: 0; transform: translate(-50%, -44px) scale(1); } }
-@media (max-width: 720px), (pointer: coarse) { #wInv { right: 10px; bottom: calc(var(--barH, 60px) + 92px); gap: 6px; } .invCard { width: 60px; padding: 8px 4px 6px; } .invCard .n { font-size: 16px; } .invCard .lbl { font-size: 8px; } }
+@media (max-width: 720px), (pointer: coarse) { #wInv { right: 10px; bottom: calc(var(--barH, 60px) + 164px); gap: 6px; } .invCard { width: 60px; padding: 8px 4px 6px; } .invCard .n { font-size: 16px; } .invCard .lbl { font-size: 8px; } }

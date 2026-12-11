@@ -591,7 +591,7 @@ function makeCar({ x = 0, z = 0, yaw = Math.PI / 2, color = 0xb8302a, kind = 'sp
   return v;
 }
 // flat pads: [x0, x1, z0, z1, blend]. The plant site, the industrial park across the highway, the farmstead.
-const FLATS = [[-24, 74, -78, 30, 26], [172, 250, -24, 86, 14], [-150, -96, 92, 136, 12], [76, 141, -64, 4, 10], [-70, 150, 34, 76, 16], [168, 240, 128, 178, 14], [-45, 22, -236, -195, 14], [-248, -194, -4, 52, 14], [158, 196, -141, -100, 10], [212, 266, -88, -36, 12]]; // the airfield, then the hidden places: mine, enrichment hall, bunker, the store block at the edge of town, and the estate on the rise behind it
+const FLATS = [[-24, 74, -78, 30, 26], [172, 250, -24, 86, 14], [-150, -96, 92, 136, 12], [76, 141, -64, 4, 10], [-70, 150, 34, 76, 16], [168, 240, 128, 178, 14], [-45, 22, -236, -195, 14], [-248, -194, -4, 52, 14], [158, 196, -141, -100, 10], [186, 216, -100, -56, 10], [212, 266, -88, -36, 12]]; // the airfield, then the hidden places: mine, enrichment hall, bunker, the store block at the edge of town, and the estate on the rise behind it
 const NO_GRASS = [[168, 254, -28, 90], [-152, -94, 90, 138], [76, 141, -64, 4], [-62, 142, 38, 58], [16, 56, 54, 72], [138, 162, -335, 335], [64, 142, 12, 21], [95, 250, -225, -40], [-250, -120, -210, -110], [-100, -30, 110, 200], [-98, -14, 108, 122], [160, 178, 20, 52], [158, 196, -141, -121], [212, 266, -88, -36]];
 function terrainY(x, z) {
   let outside = 1;
@@ -2053,7 +2053,7 @@ const outskirts = { cars: null, rotors: null, beacons: null };
     // one tile of the facade texture = 4 window bays (12 m) by 4 floors (14 m); the shader scales the UVs by instance size
     const mat = facadeMat(texTown, [1, 1], 0xffffff, 0.8); mat.userData.uvScale = [12, 14]; uvScaleMats.push(mat);
     const im = new THREE.InstancedMesh(geo, mat, n), caps = new THREE.InstancedMesh(geo, dark, n);
-    for (let i = 0; i < n; i++) { let a, r, x, z, w, d; do { a = THREE.MathUtils.degToRad(-62 + rnd() * 50); r = 212 + rnd() * 36; x = Math.cos(a) * r; z = Math.sin(a) * r; w = 7 + rnd() * 11; d = 7 + rnd() * 11; } while ((x - w / 2 < 198 && z + d / 2 > -142 && z - d / 2 < -90) || (x + w / 2 > 184 && z + d / 2 > -90 && z - d / 2 < -34)); /* the stores at the edge of town keep a clear block, and so does the estate behind them: the whole footprint stays out */ const h = 3.5 + Math.pow(rnd(), 3) * 26, y = terrainY(x, z) - 0.6; q.setFromAxisAngle(up, (rnd() - 0.5) * 0.3); im.setMatrixAt(i, m.compose(pv.set(x, y, z), q, sc.set(w, h, d))); caps.setMatrixAt(i, m.compose(pv.set(x, y + h, z), q, sc.set(w + 0.3, 0.4, d + 0.3))); im.setColorAt(i, new THREE.Color().setHSL(0.08, 0.1, 0.45 + rnd() * 0.35)); }
+    for (let i = 0; i < n; i++) { let a, r, x, z, w, d; do { a = THREE.MathUtils.degToRad(-62 + rnd() * 50); r = 212 + rnd() * 36; x = Math.cos(a) * r; z = Math.sin(a) * r; w = 7 + rnd() * 11; d = 7 + rnd() * 11; } while ((x - w / 2 < 198 && z + d / 2 > -142 && z - d / 2 < -90) || (x + w / 2 > 184 && z + d / 2 > -90 && z - d / 2 < -34) || (x + w / 2 > 186 && x - w / 2 < 218 && z + d / 2 > -102 && z - d / 2 < -56)); /* the stores at the edge of town keep a clear block, and so does the estate behind them: the whole footprint stays out */ const h = 3.5 + Math.pow(rnd(), 3) * 26, y = terrainY(x, z) - 0.6; q.setFromAxisAngle(up, (rnd() - 0.5) * 0.3); im.setMatrixAt(i, m.compose(pv.set(x, y, z), q, sc.set(w, h, d))); caps.setMatrixAt(i, m.compose(pv.set(x, y + h, z), q, sc.set(w + 0.3, 0.4, d + 0.3))); im.setColorAt(i, new THREE.Color().setHSL(0.08, 0.1, 0.45 + rnd() * 0.35)); }
     im.instanceColor.needsUpdate = true; far(im); far(caps);
     const tx = 195, tz = -150, ty = terrainY(tx, tz);
     far(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 22, 8).translate(tx, ty + 11, tz), galv));
@@ -3397,7 +3397,7 @@ const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, 
     else if (ev === 'landed') toast('Down safely. The plane parks itself back on the runway.');
     else if (ev === 'splat') { toast('Hard landing. Next time flare with S just before the ground.'); audio.footstep(true); }
     else if (ev === 'gone') { if (v) parkAircraft(); }
-    else { audio.engine(true, v.type === 'plane' ? 0.35 + v.throttle * 0.9 : Math.abs(v.speed) / 13); if (v.bump) { v.bump = 0; audio.footstep(true); } if (v.type === 'plane' && v.airborne && v.y - terrainY(v.x, v.z) > 30 && Math.hypot(v.x - 20, v.z + 20) < 130) objectives.complete('fly'); }
+    else { audio.engine(true, v.type === 'plane' ? 0.35 + v.throttle * 0.9 : Math.min(1, Math.abs(v.speed) / (v.top || 13))); if (v.bump) { v.bump = 0; audio.footstep(true); } if (v.type === 'plane' && v.airborne && v.y - terrainY(v.x, v.z) > 30 && Math.hypot(v.x - 20, v.z + 20) < 130) objectives.complete('fly'); }
   },
   onKey(k) {
     if (quests.onKey(k)) return;
@@ -3409,7 +3409,7 @@ const walk = createWalk({ scene, camera, dom: canvas, terrainY, rig, pickables, 
     else if (k === 'escape' && siteMap.open) siteMap.show(false);
   },
   onStep(p, run) { audio.footstep(inRect(HARD, p.x, p.z)); },
-  onDoor(d, opening) { audio.door(d.kind, d.center, opening); },
+  onDoor(d, opening) { audio.door(d.kind, d.center, opening); store.onDoor(d, opening); },
 });
 let walkSaved = null;
 function setGhostSolid(mt, on) { if (!mt) return; const b = mt.userData.base; if (!b) return; if (on) { b.opacity = 1; b.transparent = false; b.depthWrite = true; mt.userData.pickThrough = false; } else { b.opacity = 0.1; b.transparent = true; b.depthWrite = false; mt.userData.pickThrough = true; } mt.opacity = b.opacity; mt.transparent = b.transparent; mt.depthWrite = b.depthWrite; mt.needsUpdate = true; }
